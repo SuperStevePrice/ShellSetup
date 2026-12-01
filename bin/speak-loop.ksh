@@ -353,6 +353,50 @@ fi
 
 current=range_start
 
+# Bluetooth keep-alive spanning the WHOLE loop, not just one speak run.
+# Bluetooth output (AirPods etc.) drops its audio link whenever nothing
+# is playing and needs a few hundred ms to bring it back, so every new
+# 'say' started into an idle link loses its first words -- or all of a
+# short line. Playing endless silence in the background keeps the link
+# up. speak does the same for a single run; SPEAK_KEEPALIVE_ACTIVE tells
+# it this loop already has one going, so it doesn't start a second.
+# Set SPEAK_NO_KEEPALIVE=1 to turn this off.
+typeset keepalive_pid=""
+typeset keepalive_file=""
+
+function stop_keepalive {
+    if [[ -n $keepalive_pid ]]; then
+        kill $keepalive_pid 2>/dev/null
+        wait $keepalive_pid 2>/dev/null
+        keepalive_pid=""
+    fi
+    [[ -n $keepalive_file ]] && rm -f "$keepalive_file"
+    keepalive_file=""
+}
+
+if [[ $(uname -s) == Darwin && -z $SPEAK_NO_KEEPALIVE ]]; then
+    keepalive_file="$(mktemp -u "${TMPDIR:-/tmp}/speak_silence.XXXXXX").aiff"
+    if say -o "$keepalive_file" "[[slnc 10000]]" 2>/dev/null; then
+        (
+            ap=""
+            trap '[[ -n "$ap" ]] && kill "$ap" 2>/dev/null; exit 0' TERM INT
+            while :; do
+                afplay "$keepalive_file" &
+                ap=$!
+                wait "$ap" || break
+            done
+        ) </dev/null >/dev/null 2>&1 &
+        keepalive_pid=$!
+        export SPEAK_KEEPALIVE_ACTIVE=1
+        sleep 0.7   # let the Bluetooth link wake before the first word
+    else
+        rm -f "$keepalive_file"
+        keepalive_file=""
+    fi
+fi
+trap 'stop_keepalive' EXIT
+trap 'stop_keepalive; exit 130' INT TERM
+
 if (( forever )); then
     if (( spanish )); then
         print "Repitiendo sin parar -- barra espaciadora para pausar, 'q' para salir."
@@ -388,7 +432,7 @@ if (( forever )); then
     # backgrounded speak process down with it instead of leaving it
     # running headless. $pid is expanded when the trap FIRES, not now,
     # so it always refers to whichever playback is current.
-    trap 'kill -TERM -$pid 2>/dev/null' INT TERM
+    trap 'kill -CONT -$pid 2>/dev/null; kill -TERM -$pid 2>/dev/null; stop_keepalive; exit 130' INT TERM
 
     while true; do
         # Blank line before each playback -- including the first, right

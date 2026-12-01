@@ -741,8 +741,67 @@ typeset HAVE_TTY=0
 
 if [[ "$HAVE_TTY" -eq 1 ]]; then
     stty -echo -icanon min 1 time 0 < /dev/tty 2>/dev/null
-    trap 'stty echo icanon < /dev/tty 2>/dev/null' EXIT INT TERM
 fi
+
+# --- Bluetooth audio keep-alive (macOS) -------------------------------------
+# The real cause of dropped words and whole dropped lines: Bluetooth
+# output (AirPods etc.) powers its audio link down whenever nothing is
+# playing, and takes a few hundred ms to bring it back up when a new
+# stream starts. Every line in -p mode is a brand-new 'say' process, so
+# every line starts a new stream -- and the first word or two (or all of
+# a short line) is spoken into a link that isn't up yet. No error, since
+# nothing failed; the audio just never reached your ears.
+#
+# Fix: for the whole run, play an endless stream of silence in the
+# background. The link stays up, so each new 'say' mixes into an
+# already-open stream and nothing is clipped. Harmless on wired/built-in
+# speakers. Skipped when saving to a file (nothing is played), when
+# speak-loop is already running its own keep-alive across files
+# (SPEAK_KEEPALIVE_ACTIVE), or if you set SPEAK_NO_KEEPALIVE=1.
+typeset KEEPALIVE_PID=""
+typeset KEEPALIVE_FILE=""
+
+start_audio_keepalive() {
+    [[ "$PLATFORM" == "darwin" ]] || return 0
+    [[ -n "$SPEAK_KEEPALIVE_ACTIVE" || -n "$SPEAK_NO_KEEPALIVE" ]] && return 0
+    KEEPALIVE_FILE="$(mktemp -u "${TMPDIR:-/tmp}/speak_silence.XXXXXX").aiff"
+    if ! say -o "$KEEPALIVE_FILE" "[[slnc 10000]]" 2>/dev/null; then
+        rm -f "$KEEPALIVE_FILE"
+        KEEPALIVE_FILE=""
+        return 0
+    fi
+    (
+        ap=""
+        trap '[[ -n "$ap" ]] && kill "$ap" 2>/dev/null; exit 0' TERM INT
+        while :; do
+            afplay "$KEEPALIVE_FILE" &
+            ap=$!
+            wait "$ap" || break
+        done
+    ) </dev/null >/dev/null 2>&1 &
+    KEEPALIVE_PID=$!
+    # Give the Bluetooth link time to wake before the first real word.
+    sleep 0.7
+}
+
+stop_audio_keepalive() {
+    if [[ -n "$KEEPALIVE_PID" ]]; then
+        kill "$KEEPALIVE_PID" 2>/dev/null
+        wait "$KEEPALIVE_PID" 2>/dev/null
+        KEEPALIVE_PID=""
+    fi
+    if [[ -n "$KEEPALIVE_FILE" ]]; then
+        rm -f "$KEEPALIVE_FILE"
+        KEEPALIVE_FILE=""
+    fi
+}
+
+speak_cleanup() {
+    stop_audio_keepalive
+    [[ "$HAVE_TTY" -eq 1 ]] && stty echo icanon < /dev/tty 2>/dev/null
+}
+trap 'speak_cleanup' EXIT
+trap 'speak_cleanup; exit 130' INT TERM
 
 # Discard any characters already sitting in the /dev/tty input queue,
 # without blocking. Used right after we detect a keypress we're about to
@@ -1434,6 +1493,10 @@ if [[ "$INPUT" != "-" && ! -f "$INPUT" ]]; then
     printf '%s\n' "Error: path not found: $INPUT"
     exit 1
 fi
+
+# Keep a Bluetooth output awake for the whole reading (see
+# start_audio_keepalive). Not needed when only writing an audio file.
+[[ -z "$OUTFILE" ]] && start_audio_keepalive
 
 if [[ "$XENABLED" -eq 1 ]]; then
     # Translation is already gated to plain -p mode (no -n, no -o) back
