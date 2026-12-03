@@ -923,6 +923,17 @@ e("clean_last_installed.ksh",
   "--fix-permissions is a separate one-time repair for files an earlier "
   "version of this script flipped from 755 to 644 via mv instead of cat; "
   "exits immediately, skipping the normal 4 steps.")
+e("cleanup_defunct_bin.ksh",
+  "Run on MacBookProM1 only: over ssh, removes known-defunct scripts and "
+  "symlinks (nocturia_log / clean_nocturia_pilot_error family, NumText.*, "
+  "getraenke*, xt.py.save) from ~/bin and ~/Projects/SS/bin on imacintel, "
+  "imaclinux and macbookprolinux, then deletes any dangling symlinks in "
+  "their ~/bin.",
+  ["cleanup_defunct_bin.ksh        clean the three hosts",
+   "cleanup_defunct_bin.ksh -n     dry run: show what would go"],
+  "Refuses to run on any other host. Log: "
+  "~/logs/cleanup_defunct_bin.<timestamp>.log. One-off cleanup; likely "
+  "obsolete once all hosts are clean.")
 
 import re
 
@@ -1063,6 +1074,3 @@ if missing:
 with open(OUT, "w") as f:
     f.write("".join(entries))
 print(len(entries), "entries;", verbatim, "with usage copied from the script")
-#-------------------------------------------------------------------------------
-# Last installed: 2026-11-17 09:48:53
-#-- End of File ----------------------------------------------------------------
