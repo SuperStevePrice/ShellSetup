@@ -87,6 +87,15 @@ if [[ ${#STAGED[@]} -eq 0 ]]; then
     exit 1
 fi
 
+print "### Step 3b: update the bin usage report (staged into this commit)"
+if ! ksh "$SS_DIR/bin/update_bin_usage.ksh" -s; then
+    print "Error: update_bin_usage.ksh failed -- the files are staged but NOT committed."
+    print "Fix the report, then: cd $SS_DIR && git commit && git push origin main"
+    exit 1
+fi
+cd "$SS_DIR" || exit 1
+print ""
+
 print "### Step 4: git commit and push"
 typeset FILELIST="${STAGED[@]}"
 if git commit -m "Add: ${FILELIST}"; then

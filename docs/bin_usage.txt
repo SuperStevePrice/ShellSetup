@@ -91,6 +91,46 @@ Usage:
 --------------------------------------------------------------------------------
 
 
+File:	all_sleep
+
+Description:
+  Unified sleep-study wrapper: runs urine, urine_log, morning_sleep (which runs
+  health_sleep) and myair_stats_report in sequence (urine data first, since
+  morning_sleep cross-references it). Produces 3 pairs of reports on the
+  Desktop: sleep_report (pdf/xlsx), urine_log (pdf/xlsx) and myAir-Steve-
+  Price_stats (pdf/xlsx). Each component checks for its own required Downloads
+  input file and exits with fetch instructions if it's missing, rather than
+  prompting interactively.
+
+Usage:
+  all_sleep.ksh
+
+Notes:
+  Symlink to all_sleep.ksh (same program). Aliased as 'as' in dots/aliases (SS
+  repo). Run order: urine -> urine_log -> morning_sleep -> myair_stats_report.
+--------------------------------------------------------------------------------
+
+
+File:	all_sleep.ksh
+
+Description:
+  Unified sleep-study wrapper: runs urine, urine_log, morning_sleep (which runs
+  health_sleep) and myair_stats_report in sequence (urine data first, since
+  morning_sleep cross-references it). Produces 3 pairs of reports on the
+  Desktop: sleep_report (pdf/xlsx), urine_log (pdf/xlsx) and myAir-Steve-
+  Price_stats (pdf/xlsx). Each component checks for its own required Downloads
+  input file and exits with fetch instructions if it's missing, rather than
+  prompting interactively.
+
+Usage:
+  all_sleep.ksh
+
+Notes:
+  Aliased as 'as' in dots/aliases (SS repo). Run order: urine -> urine_log ->
+  morning_sleep -> myair_stats_report.
+--------------------------------------------------------------------------------
+
+
 File:	Ave.py
 
 Description:
@@ -194,10 +234,14 @@ Usage:
 File:	bin_usage_report
 
 Description:
-  Wrapper for bin_usage_report.py: regenerates ~/Documents/bin_usage.txt.
+  Wrapper for bin_usage_report.py: regenerates bin_usage.txt in
+  ~/Projects/SS/docs and ~/Documents. Does not commit; use update_bin_usage for
+  that.
 
 Usage:
-  bin_usage_report
+  bin_usage_report or
+
+  bin_usage_report.ksh
 
 Notes:
   Symlink to bin_usage_report.ksh (same program).
@@ -207,26 +251,36 @@ Notes:
 File:	bin_usage_report.ksh
 
 Description:
-  Wrapper for bin_usage_report.py: regenerates ~/Documents/bin_usage.txt.
+  Wrapper for bin_usage_report.py: regenerates bin_usage.txt in
+  ~/Projects/SS/docs and ~/Documents. Does not commit; use update_bin_usage for
+  that.
 
 Usage:
-  bin_usage_report
+  bin_usage_report or
+
+  bin_usage_report.ksh
 --------------------------------------------------------------------------------
 
 
 File:	bin_usage_report.py
 
 Description:
-  Builds ~/Documents/bin_usage.txt: one block per executable in ~/bin with
-  Description, Usage (copied from the script's own USAGE header when present)
-  and Notes.
+  Builds bin_usage.txt (in ~/Projects/SS/docs and ~/Documents): one block per
+  executable in ~/bin with Description, Usage (copied from the script's own
+  USAGE header when present) and Notes.
 
 Usage:
-  bin_usage_report.py      (normally run via bin_usage_report.ksh)
+  bin_usage_report.py            report; stop and list any file with no
+                                 e(...) entry, with a drafted entry for each
+  bin_usage_report.py --draft    add the drafted entries to the repo copy of
+                                 this file, then report (used by
+                                 update_bin_usage.ksh)
 
 Notes:
-  Descriptions are hand-written e(...) entries in this file; a new ~/bin file
-  without one stops the run and is listed.
+  Descriptions are hand-written e(...) entries in this file. Without --draft, a
+  new ~/bin file with no entry stops the run and a drafted entry is printed.
+  Also lists entries added/removed since the repo copy and e(...) entries for
+  files no longer in ~/bin.
 --------------------------------------------------------------------------------
 
 
@@ -511,34 +565,78 @@ Usage:
 --------------------------------------------------------------------------------
 
 
-File:	clean_nocturia_pilot_error
+File:	clean_last_installed
 
 Description:
-  One-off: removes the two test rows logged with no amount on the night of
-  2026-11-17 (02:08 and 03:23) from ~/.nocturia_log.csv. Backs the file up
-  first and writes nothing unless exactly 2 rows match.
+  Enforces that no file in the project tree carries a stray 'Last installed:'
+  setup.ksh stamp block (setup.ksh itself excepted): sweeps stray backup-
+  predeploy snapshot dirs, strips stamp blocks, offers to rerun setup.ksh, then
+  offers to git add/commit/push ShellSetup and Pray individually. Also reports
+  (never removes) any unrelated 'Last patched:' lines.
 
 Usage:
-  clean_nocturia_pilot_error.ksh
+  clean_last_installed.ksh [-d DIR] [-n|--dry-run] [-y|--yes]
+                            [--no-reinstall] [--no-push] [-h|--help]
+  clean_last_installed.ksh --fix-permissions
+
+  -d DIR          Root directory to scan (default: $HOME/Projects)
+  -n, --dry-run   Preview only; make no changes, run nothing else
+  -y, --yes       Don't prompt for confirmation before each step
+  --no-reinstall  Skip offering to run setup.ksh after cleanup
+  --no-push       Skip offering to git add/commit/push after cleanup
+  --fix-permissions
+                  One-time repair, independent of the four normal steps:
+                  restores the executable bit on the specific ShellSetup
+                  files that an earlier version of this script's stamp
+                  cleanup silently flipped from 755 to 644 (it wrote via
+                  `mv` of a scratch file instead of `cat`-ing back into
+                  the original, which lost the original's permission
+                  bits) -- then commits and pushes just that fix. Exits
+                  immediately after; does not run the normal 4 steps.
+  -h, --help      Show this help and exit
 
 Notes:
-  Symlink to clean_nocturia_pilot_error.ksh (same program). Hardcoded on
-  purpose; other amount-less rows are left alone.
+  Symlink to clean_last_installed.ksh (same program). --fix-permissions is a
+  separate one-time repair for files an earlier version of this script flipped
+  from 755 to 644 via mv instead of cat; exits immediately, skipping the normal
+  4 steps.
 --------------------------------------------------------------------------------
 
 
-File:	clean_nocturia_pilot_error.ksh
+File:	clean_last_installed.ksh
 
 Description:
-  One-off: removes the two test rows logged with no amount on the night of
-  2026-11-17 (02:08 and 03:23) from ~/.nocturia_log.csv. Backs the file up
-  first and writes nothing unless exactly 2 rows match.
+  Enforces that no file in the project tree carries a stray 'Last installed:'
+  setup.ksh stamp block (setup.ksh itself excepted): sweeps stray backup-
+  predeploy snapshot dirs, strips stamp blocks, offers to rerun setup.ksh, then
+  offers to git add/commit/push ShellSetup and Pray individually. Also reports
+  (never removes) any unrelated 'Last patched:' lines.
 
 Usage:
-  clean_nocturia_pilot_error.ksh
+  clean_last_installed.ksh [-d DIR] [-n|--dry-run] [-y|--yes]
+                            [--no-reinstall] [--no-push] [-h|--help]
+  clean_last_installed.ksh --fix-permissions
+
+  -d DIR          Root directory to scan (default: $HOME/Projects)
+  -n, --dry-run   Preview only; make no changes, run nothing else
+  -y, --yes       Don't prompt for confirmation before each step
+  --no-reinstall  Skip offering to run setup.ksh after cleanup
+  --no-push       Skip offering to git add/commit/push after cleanup
+  --fix-permissions
+                  One-time repair, independent of the four normal steps:
+                  restores the executable bit on the specific ShellSetup
+                  files that an earlier version of this script's stamp
+                  cleanup silently flipped from 755 to 644 (it wrote via
+                  `mv` of a scratch file instead of `cat`-ing back into
+                  the original, which lost the original's permission
+                  bits) -- then commits and pushes just that fix. Exits
+                  immediately after; does not run the normal 4 steps.
+  -h, --help      Show this help and exit
 
 Notes:
-  Hardcoded on purpose; other amount-less rows are left alone.
+  --fix-permissions is a separate one-time repair for files an earlier version
+  of this script flipped from 755 to 644 via mv instead of cat; exits
+  immediately, skipping the normal 4 steps.
 --------------------------------------------------------------------------------
 
 
@@ -550,6 +648,46 @@ Description:
 
 Usage:
   python3 clean_text.py <inputfile> <outputfile>
+--------------------------------------------------------------------------------
+
+
+File:	cleanup_defunct_bin
+
+Description:
+  Run on MacBookProM1 only: over ssh, removes known-defunct scripts and
+  symlinks (nocturia_log / clean_nocturia_pilot_error family, NumText.*,
+  getraenke*, xt.py.save) from ~/bin and ~/Projects/SS/bin on imacintel,
+  imaclinux and macbookprolinux, then deletes any dangling symlinks in their
+  ~/bin.
+
+Usage:
+  ksh cleanup_defunct_bin.ksh        # clean the three hosts
+  ksh cleanup_defunct_bin.ksh -n     # dry run: show what would go
+
+Notes:
+  Symlink to cleanup_defunct_bin.ksh (same program). Refuses to run on any
+  other host. Log: ~/logs/cleanup_defunct_bin.<timestamp>.log. One-off cleanup;
+  likely obsolete once all hosts are clean.
+--------------------------------------------------------------------------------
+
+
+File:	cleanup_defunct_bin.ksh
+
+Description:
+  Run on MacBookProM1 only: over ssh, removes known-defunct scripts and
+  symlinks (nocturia_log / clean_nocturia_pilot_error family, NumText.*,
+  getraenke*, xt.py.save) from ~/bin and ~/Projects/SS/bin on imacintel,
+  imaclinux and macbookprolinux, then deletes any dangling symlinks in their
+  ~/bin.
+
+Usage:
+  ksh cleanup_defunct_bin.ksh        # clean the three hosts
+  ksh cleanup_defunct_bin.ksh -n     # dry run: show what would go
+
+Notes:
+  Refuses to run on any other host. Log:
+  ~/logs/cleanup_defunct_bin.<timestamp>.log. One-off cleanup; likely obsolete
+  once all hosts are clean.
 --------------------------------------------------------------------------------
 
 
@@ -756,6 +894,40 @@ Usage:
 --------------------------------------------------------------------------------
 
 
+File:	copy_claude_md
+
+Description:
+  Copies ~/.claude/CLAUDE.md into a visible folder (default ~/Documents/Claude)
+  so Claude Duet's Mac file search, which skips hidden folders, can read it.
+  Copies only when the source changed.
+
+Usage:
+  copy_claude_md.ksh [destination_dir]
+  Default destination: ~/Documents/Claude
+
+Notes:
+  Symlink to copy_claude_md.ksh (same program). Called automatically at the end
+  of syncAll (Dec 2026); a failed copy only warns and does not fail the sync.
+--------------------------------------------------------------------------------
+
+
+File:	copy_claude_md.ksh
+
+Description:
+  Copies ~/.claude/CLAUDE.md into a visible folder (default ~/Documents/Claude)
+  so Claude Duet's Mac file search, which skips hidden folders, can read it.
+  Copies only when the source changed.
+
+Usage:
+  copy_claude_md.ksh [destination_dir]
+  Default destination: ~/Documents/Claude
+
+Notes:
+  Called automatically at the end of syncAll (Dec 2026); a failed copy only
+  warns and does not fail the sync.
+--------------------------------------------------------------------------------
+
+
 File:	create_tmp_X11-unix
 
 Description:
@@ -934,6 +1106,41 @@ Usage:
 
 Notes:
   Prompts once per host for the sudo password.
+--------------------------------------------------------------------------------
+
+
+File:	diff_bin_vs_project
+
+Description:
+  Compares every file in ~/Projects/SS/bin against its installed counterpart in
+  ~/bin, ignoring the last 3 lines of the installed copy (the 'Last installed'
+  trailer setup.ksh appends). Reports differences per file and a one-line
+  summary at the end.
+
+Usage:
+  diff_bin_vs_project.ksh
+
+Notes:
+  Symlink to diff_bin_vs_project.ksh (same program). Run before install-bin-
+  files.ksh / git_bin.ksh to confirm what's installed matches the project
+  source. Logs to ~/logs.
+--------------------------------------------------------------------------------
+
+
+File:	diff_bin_vs_project.ksh
+
+Description:
+  Compares every file in ~/Projects/SS/bin against its installed counterpart in
+  ~/bin, ignoring the last 3 lines of the installed copy (the 'Last installed'
+  trailer setup.ksh appends). Reports differences per file and a one-line
+  summary at the end.
+
+Usage:
+  diff_bin_vs_project.ksh
+
+Notes:
+  Run before install-bin-files.ksh / git_bin.ksh to confirm what's installed
+  matches the project source. Logs to ~/logs.
 --------------------------------------------------------------------------------
 
 
@@ -1335,17 +1542,6 @@ Notes:
 --------------------------------------------------------------------------------
 
 
-File:	font_list.txt
-
-Description:
-  Not a program: font list data file used by good_fonts.sh / font_selector.py
-  (currently mostly 'Last installed' footers).
-
-Notes:
-  Data file with execute bit set.
---------------------------------------------------------------------------------
-
-
 File:	font_selector.py
 
 Description:
@@ -1491,35 +1687,6 @@ Description:
 
 Usage:
   get_ip.ksh
---------------------------------------------------------------------------------
-
-
-File:	getraenke
-
-Description:
-  Small interactive German drinks ('Getraenke') ordering prompt, compiled to
-  bash from Amber (amber-lang.com).
-
-Usage:
-  getraenke.sh
-
-Notes:
-  Symlink to getraenke.sh (same program). Generated code; no descriptive
-  header.
---------------------------------------------------------------------------------
-
-
-File:	getraenke.sh
-
-Description:
-  Small interactive German drinks ('Getraenke') ordering prompt, compiled to
-  bash from Amber (amber-lang.com).
-
-Usage:
-  getraenke.sh
-
-Notes:
-  Generated code; no descriptive header.
 --------------------------------------------------------------------------------
 
 
@@ -1953,6 +2120,37 @@ Usage:
 --------------------------------------------------------------------------------
 
 
+File:	install_syncall_claude_md_hook
+
+Description:
+  One-shot installer: places copy_claude_md.ksh and the updated
+  syncAllProjects.py from ~/Downloads into ~/Projects/SS/bin, with backups and
+  a y/n diff check before replacing syncAllProjects.py. No git.
+
+Usage:
+  cd ~/Downloads && ksh install_syncall_claude_md_hook.ksh
+
+Notes:
+  Symlink to install_syncall_claude_md_hook.ksh (same program). Dec 2026; done
+  its job once installed.
+--------------------------------------------------------------------------------
+
+
+File:	install_syncall_claude_md_hook.ksh
+
+Description:
+  One-shot installer: places copy_claude_md.ksh and the updated
+  syncAllProjects.py from ~/Downloads into ~/Projects/SS/bin, with backups and
+  a y/n diff check before replacing syncAllProjects.py. No git.
+
+Usage:
+  cd ~/Downloads && ksh install_syncall_claude_md_hook.ksh
+
+Notes:
+  Dec 2026; done its job once installed.
+--------------------------------------------------------------------------------
+
+
 File:	installed
 
 Description:
@@ -2327,7 +2525,7 @@ File:	morning_sleep
 Description:
   Morning sleep-study routine: confirms nightly meds and as-needed items, takes
   notes, logs them, runs health_sleep on the Watch export, then shows the
-  combined database report (sleep + drugs + nocturia).
+  combined database report (sleep + drugs + night voids).
 
 Usage:
   morning_sleep.ksh [-f export.zip|export.xml]
@@ -2345,7 +2543,7 @@ File:	morning_sleep.ksh
 Description:
   Morning sleep-study routine: confirms nightly meds and as-needed items, takes
   notes, logs them, runs health_sleep on the Watch export, then shows the
-  combined database report (sleep + drugs + nocturia).
+  combined database report (sleep + drugs + night voids).
 
 Usage:
   morning_sleep.ksh [-f export.zip|export.xml]
@@ -2384,10 +2582,11 @@ File:	myair_stats_report
 
 Description:
   Wrapper for myair_stats_report.py. Renames ResMed's 'myAir-Steve Price.pdf'
-  download to a space-free name, then builds a numbers-only stats PDF.
+  download to a space-free name, then builds a numbers-only stats PDF plus an
+  xlsx numbers report, each with its own open prompt.
 
 Usage:
-  myair_stats_report.ksh [-s] [INPUT.pdf [OUTPUT.pdf]]
+  myair_stats_report.ksh [-s] [INPUT.pdf [OUTPUT.pdf [OUTPUT.xlsx]]]
     -s          print status messages in Spanish instead of English
     INPUT.pdf   the myAir PDF you downloaded from myair.resmed.com
                 (default: ~/Downloads/myAir-Steve-Price.pdf, after
@@ -2396,10 +2595,12 @@ Usage:
                 (default: ~/Desktop/<INPUT base name>_stats.pdf --
                 same place the rest of the Sleep Study Suite lands
                 its PDFs)
+    OUTPUT.xlsx where to write the same numbers as a spreadsheet
+                (default: OUTPUT.pdf with .xlsx in place of .pdf)
 
 Notes:
   Symlink to myair_stats_report.ksh (same program). Default output:
-  ~/Desktop/<input>_stats.pdf
+  ~/Desktop/myAir-Steve-Price_stats.pdf and .xlsx
 --------------------------------------------------------------------------------
 
 
@@ -2407,10 +2608,11 @@ File:	myair_stats_report.ksh
 
 Description:
   Wrapper for myair_stats_report.py. Renames ResMed's 'myAir-Steve Price.pdf'
-  download to a space-free name, then builds a numbers-only stats PDF.
+  download to a space-free name, then builds a numbers-only stats PDF plus an
+  xlsx numbers report, each with its own open prompt.
 
 Usage:
-  myair_stats_report.ksh [-s] [INPUT.pdf [OUTPUT.pdf]]
+  myair_stats_report.ksh [-s] [INPUT.pdf [OUTPUT.pdf [OUTPUT.xlsx]]]
     -s          print status messages in Spanish instead of English
     INPUT.pdf   the myAir PDF you downloaded from myair.resmed.com
                 (default: ~/Downloads/myAir-Steve-Price.pdf, after
@@ -2419,9 +2621,11 @@ Usage:
                 (default: ~/Desktop/<INPUT base name>_stats.pdf --
                 same place the rest of the Sleep Study Suite lands
                 its PDFs)
+    OUTPUT.xlsx where to write the same numbers as a spreadsheet
+                (default: OUTPUT.pdf with .xlsx in place of .pdf)
 
 Notes:
-  Default output: ~/Desktop/<input>_stats.pdf
+  Default output: ~/Desktop/myAir-Steve-Price_stats.pdf and .xlsx
 --------------------------------------------------------------------------------
 
 
@@ -2429,17 +2633,20 @@ File:	myair_stats_report.py
 
 Description:
   Turns a ResMed myAir 'Sleep therapy report' PDF into a plain tables-only PDF
-  (usage, AHI, leak, days-used per date window). No charts, no recomputation.
+  (usage, AHI, leak, days-used per date window), plus the same data as an xlsx.
+  No charts, no recomputation.
 
 Usage:
-  myair_stats_report.py INPUT.pdf [OUTPUT.pdf]
+  myair_stats_report.py INPUT.pdf [OUTPUT.pdf [OUTPUT.xlsx]]
 
   INPUT.pdf   the myAir PDF you downloaded
-  OUTPUT.pdf  where to write the numbers-only report
+  OUTPUT.pdf  where to write the numbers-only PDF
               (default: same name as INPUT with _stats before .pdf)
+  OUTPUT.xlsx where to write the same numbers as a spreadsheet
+              (default: OUTPUT.pdf with .xlsx in place of .pdf)
 
 Notes:
-  Requires pdfplumber, reportlab.
+  Requires pdfplumber, reportlab, openpyxl.
 --------------------------------------------------------------------------------
 
 
@@ -2469,41 +2676,51 @@ Notes:
 --------------------------------------------------------------------------------
 
 
-File:	nocturia_log
+File:	nocturnal
 
 Description:
-  'Pissy Night' log wrapper for nocturia_log.py: records nighttime urination
-  time and amount (oz) for the sleep study.
+  Old name for urine.ksh, kept so habits still work; runs urine.ksh.
 
 Usage:
-  nocturia_log.ksh HH:MM [AMOUNT_OZ] ["notes"] [-d YYYY-MM-DD]
-  nocturia_log.ksh -l [-n N] [--night YYYY-MM-DD]     list
+  nocturnal.ksh
 
 Notes:
-  Symlink to nocturia_log.ksh (same program).
+  Symlink to nocturnal.ksh (same program).
 --------------------------------------------------------------------------------
 
 
-File:	nocturia_log.ksh
+File:	nocturnal.ksh
 
 Description:
-  'Pissy Night' log wrapper for nocturia_log.py: records nighttime urination
-  time and amount (oz) for the sleep study.
+  Old name for urine.ksh, kept so habits still work; runs urine.ksh.
 
 Usage:
-  nocturia_log.ksh HH:MM [AMOUNT_OZ] ["notes"] [-d YYYY-MM-DD]
-  nocturia_log.ksh -l [-n N] [--night YYYY-MM-DD]     list
+  nocturnal.ksh
 --------------------------------------------------------------------------------
 
 
-File:	nocturia_log.py
+File:	nocturnal_log
 
 Description:
-  Back end for nocturia_log.ksh; stores entries in ~/.nocturia_log.csv grouped
-  by night.
+  Old name for urine_log.ksh, kept so older copied command lines still work;
+  runs urine_log.ksh with the same arguments.
 
 Usage:
-  see nocturia_log.ksh
+  nocturnal_log.ksh ...   (same as urine_log.ksh)
+
+Notes:
+  Symlink to nocturnal_log.ksh (same program).
+--------------------------------------------------------------------------------
+
+
+File:	nocturnal_log.ksh
+
+Description:
+  Old name for urine_log.ksh, kept so older copied command lines still work;
+  runs urine_log.ksh with the same arguments.
+
+Usage:
+  nocturnal_log.ksh ...   (same as urine_log.ksh)
 --------------------------------------------------------------------------------
 
 
@@ -2529,44 +2746,6 @@ Description:
 
 Usage:
   (normally pushed and run by deploy-nopasswd.ksh)
---------------------------------------------------------------------------------
-
-
-File:	NumText
-
-Description:
-  Bash compiled from NumText.am (Amber): demonstrates converting text to a
-  number with parse().
-
-Usage:
-  NumText.sh
-
-Notes:
-  Symlink to NumText.sh (same program).
---------------------------------------------------------------------------------
-
-
-File:	NumText.am
-
-Description:
-  Amber language source showing Text-to-Num conversion.
-
-Usage:
-  amber NumText.am
-
-Notes:
-  Source for NumText.sh.
---------------------------------------------------------------------------------
-
-
-File:	NumText.sh
-
-Description:
-  Bash compiled from NumText.am (Amber): demonstrates converting text to a
-  number with parse().
-
-Usage:
-  NumText.sh
 --------------------------------------------------------------------------------
 
 
@@ -2854,20 +3033,6 @@ Description:
 
 Usage:
   pbpaste_script.ksh
---------------------------------------------------------------------------------
-
-
-File:	per
-
-Description:
-  Ran macOS 'periodic' maintenance.
-
-Usage:
-  per
-
-Notes:
-  DEPRECATED 2026-04-14: Apple removed 'periodic'. Use mdfind instead of
-  locate.
 --------------------------------------------------------------------------------
 
 
@@ -3228,6 +3393,42 @@ Usage:
 Notes:
   syncAll won't delete installed copies on other machines; repeat the rm's
   there.
+--------------------------------------------------------------------------------
+
+
+File:	restore_from_tm
+
+Description:
+  Restores files missing from ~/bin (those marked NEEDS TIME MACHINE in
+  ~/Downloads/missing_bin_files.txt) from Time Machine, searching backups
+  newest-first from before the 2026-11-21 15:57 wipe.
+
+Usage:
+  restore_from_tm.ksh [-n]
+  -n   dry run: show what would be restored, copy nothing
+
+Notes:
+  Symlink to restore_from_tm.ksh (same program). Mounts backups read-only and
+  unmounts them afterwards. Needs Full Disk Access. Restored files keep Time
+  Machine's deny-write ACL; clear it with chmod -N.
+--------------------------------------------------------------------------------
+
+
+File:	restore_from_tm.ksh
+
+Description:
+  Restores files missing from ~/bin (those marked NEEDS TIME MACHINE in
+  ~/Downloads/missing_bin_files.txt) from Time Machine, searching backups
+  newest-first from before the 2026-11-21 15:57 wipe.
+
+Usage:
+  restore_from_tm.ksh [-n]
+  -n   dry run: show what would be restored, copy nothing
+
+Notes:
+  Mounts backups read-only and unmounts them afterwards. Needs Full Disk
+  Access. Restored files keep Time Machine's deny-write ACL; clear it with
+  chmod -N.
 --------------------------------------------------------------------------------
 
 
@@ -3800,11 +4001,11 @@ Usage:
 File:	setup_sleep_db.py
 
 Description:
-  Creates/updates ~/sleep_study.db (prescriptions, drug log, nocturia, sleep),
+  Creates/updates ~/sleep_study.db (prescriptions, drug log, urine_log, sleep),
   imports logs, prints the nightly report and exports xlsx/pdf.
 
 Usage:
-  setup_sleep_db.py [--db F] [--import-nocturia CSV]
+  setup_sleep_db.py [--db F] [--import-urine-log CSV]
       [--import-drug-log CSV] [--import-prescriptions-sql SQL]
       [--report [-n 14]] [--export-xlsx [P]] [--export-pdf [P]]
       [--no-export] [--rolling-window N]
@@ -3844,6 +4045,52 @@ Usage:
   sleep_drug_log.ksh -l              # list all entries
   sleep_drug_log.ksh -l -n 7         # list last 7 entries
   sleep_drug_log.ksh -s ...          # Spanish messages
+--------------------------------------------------------------------------------
+
+
+File:	sleep_summary
+
+Description:
+  One-page sleep-study overview: night voids, ounces per night and per void
+  (urine_log), Watch sleep hours, wakings, fall-asleep and wake-up times
+  (sleep_study.db), and ResMed myAir usage, AHI and estimated events per night,
+  as averages, medians and totals for the last 7 nights and since the study
+  began. Writes sleep_summary.pdf/.xlsx to the Desktop.
+
+Usage:
+  sleep_summary.ksh [--since YYYY-MM-DD] [--no-files] [--no-prompt]
+
+Notes:
+  Symlink to sleep_summary.ksh (same program). Last step of all_sleep.ksh.
+  Reads ~/Desktop/myAir-Steve-Price_stats.xlsx for the ResMed figures.
+--------------------------------------------------------------------------------
+
+
+File:	sleep_summary.ksh
+
+Description:
+  One-page sleep-study overview: night voids, ounces per night and per void
+  (urine_log), Watch sleep hours, wakings, fall-asleep and wake-up times
+  (sleep_study.db), and ResMed myAir usage, AHI and estimated events per night,
+  as averages, medians and totals for the last 7 nights and since the study
+  began. Writes sleep_summary.pdf/.xlsx to the Desktop.
+
+Usage:
+  sleep_summary.ksh [--since YYYY-MM-DD] [--no-files] [--no-prompt]
+
+Notes:
+  Last step of all_sleep.ksh. Reads ~/Desktop/myAir-Steve-Price_stats.xlsx for
+  the ResMed figures.
+--------------------------------------------------------------------------------
+
+
+File:	sleep_summary.py
+
+Description:
+  Back end for sleep_summary.ksh.
+
+Usage:
+  see sleep_summary.ksh
 --------------------------------------------------------------------------------
 
 
@@ -4509,6 +4756,49 @@ Notes:
 --------------------------------------------------------------------------------
 
 
+File:	update_bin_usage
+
+Description:
+  Keeps the bin usage report in step with ~/bin and in GitHub: runs setup.ksh,
+  regenerates docs/bin_usage.txt (drafting descriptions for new scripts from
+  their header comments and flagging ones with none), runs setup.ksh again to
+  install it to ~/Documents, stages it, shows the changes, then commits and
+  pushes after a y/n.
+
+Usage:
+  update_bin_usage.ksh        regenerate, show changes, confirm, commit, push
+  update_bin_usage.ksh -s     stage only (the calling script commits)
+  update_bin_usage.ksh -h     this help
+
+Notes:
+  Symlink to update_bin_usage.ksh (same program). Called with -s by git_bin,
+  install-bin-files, remove-bin-files and git_push (SS repo only), so the
+  report goes in the same commit as the bin change. Log:
+  ~/logs/update_bin_usage.<timestamp>.log
+--------------------------------------------------------------------------------
+
+
+File:	update_bin_usage.ksh
+
+Description:
+  Keeps the bin usage report in step with ~/bin and in GitHub: runs setup.ksh,
+  regenerates docs/bin_usage.txt (drafting descriptions for new scripts from
+  their header comments and flagging ones with none), runs setup.ksh again to
+  install it to ~/Documents, stages it, shows the changes, then commits and
+  pushes after a y/n.
+
+Usage:
+  update_bin_usage.ksh        regenerate, show changes, confirm, commit, push
+  update_bin_usage.ksh -s     stage only (the calling script commits)
+  update_bin_usage.ksh -h     this help
+
+Notes:
+  Called with -s by git_bin, install-bin-files, remove-bin-files and git_push
+  (SS repo only), so the report goes in the same commit as the bin change. Log:
+  ~/logs/update_bin_usage.<timestamp>.log
+--------------------------------------------------------------------------------
+
+
 File:	update_myair_stats_report
 
 Description:
@@ -4533,6 +4823,94 @@ Description:
 
 Usage:
   update_myair_stats_report.ksh
+--------------------------------------------------------------------------------
+
+
+File:	urine
+
+Description:
+  Opens vi on a new ~/Downloads/urine_cmds_<timestamp>.ksh file for pasting the
+  Urine Log web page's ready-to-paste commands copied from the iPhone
+  (universal clipboard). Does not run the file; urine_log does that.
+
+Usage:
+  urine.ksh          (deployed as alias "nk", and as "nocturnal" for the old
+      name)
+
+Notes:
+  Symlink to urine.ksh (same program). Aliased as 'nk'. First step in the
+  all_sleep.ksh sequence. Renamed 2026-11-24 from nocturnal.ksh.
+--------------------------------------------------------------------------------
+
+
+File:	urine.ksh
+
+Description:
+  Opens vi on a new ~/Downloads/urine_cmds_<timestamp>.ksh file for pasting the
+  Urine Log web page's ready-to-paste commands copied from the iPhone
+  (universal clipboard). Does not run the file; urine_log does that.
+
+Usage:
+  urine.ksh          (deployed as alias "nk", and as "nocturnal" for the old
+      name)
+
+Notes:
+  Aliased as 'nk'. First step in the all_sleep.ksh sequence. Renamed 2026-11-24
+  from nocturnal.ksh.
+--------------------------------------------------------------------------------
+
+
+File:	urine_log
+
+Description:
+  Urine Log wrapper for urine_log.py: records every urination, day and night,
+  with time and amount (oz); with no arguments processes the pending
+  urine_cmds_*.ksh file; with -r writes the urine_log.pdf/.xlsx 24-hour report
+  pair to the Desktop.
+
+Usage:
+  urine_log.ksh                                       process pending cmds file
+  urine_log.ksh HH:MM [AMOUNT_OZ] ["notes"] [-d YYYY-MM-DD] [--day | --as-night]
+  urine_log.ksh -l [-n N] [--on YYYY-MM-DD | --night YYYY-MM-DD]   list
+  urine_log.ksh -r                                    write report pair
+
+Notes:
+  Symlink to urine_log.ksh (same program). Aliased as 'ns'. Second step in the
+  all_sleep.ksh sequence. Renamed 2026-11-24 from nocturnal_log.ksh (earlier
+  nocturia_log.ksh).
+--------------------------------------------------------------------------------
+
+
+File:	urine_log.ksh
+
+Description:
+  Urine Log wrapper for urine_log.py: records every urination, day and night,
+  with time and amount (oz); with no arguments processes the pending
+  urine_cmds_*.ksh file; with -r writes the urine_log.pdf/.xlsx 24-hour report
+  pair to the Desktop.
+
+Usage:
+  urine_log.ksh                                       process pending cmds file
+  urine_log.ksh HH:MM [AMOUNT_OZ] ["notes"] [-d YYYY-MM-DD] [--day | --as-night]
+  urine_log.ksh -l [-n N] [--on YYYY-MM-DD | --night YYYY-MM-DD]   list
+  urine_log.ksh -r                                    write report pair
+
+Notes:
+  Aliased as 'ns'. Second step in the all_sleep.ksh sequence. Renamed
+  2026-11-24 from nocturnal_log.ksh (earlier nocturia_log.ksh).
+--------------------------------------------------------------------------------
+
+
+File:	urine_log.py
+
+Description:
+  Back end for urine_log.ksh. Stores entries in ~/.urine_log.csv, each marked
+  day or night (night = 21:00-07:00, override with URINE_LOG_BEDTIME /
+  URINE_LOG_WAKE) and keyed by wake-up date for nights; writes
+  urine_log.pdf/.xlsx with 24-hour totals and the share made at night.
+
+Usage:
+  see urine_log.ksh
 --------------------------------------------------------------------------------
 
 
@@ -4561,6 +4939,39 @@ Usage:
 
 Notes:
   Requires pdftotext (poppler).
+--------------------------------------------------------------------------------
+
+
+File:	wispr_dictation_login
+
+Description:
+  Launches Wispr Flow and clicks File > Start Dictation via System Events UI
+  automation; installable as a login-time LaunchAgent so dictation starts
+  automatically at login.
+
+Usage:
+  wispr_dictation_login.ksh
+
+Notes:
+  Symlink to wispr_dictation_login.ksh (same program). Companion to
+  wispr_stop_dictation.ksh (quits/relaunches Wispr Flow as an emergency
+  dictation-off).
+--------------------------------------------------------------------------------
+
+
+File:	wispr_dictation_login.ksh
+
+Description:
+  Launches Wispr Flow and clicks File > Start Dictation via System Events UI
+  automation; installable as a login-time LaunchAgent so dictation starts
+  automatically at login.
+
+Usage:
+  wispr_dictation_login.ksh
+
+Notes:
+  Companion to wispr_stop_dictation.ksh (quits/relaunches Wispr Flow as an
+  emergency dictation-off).
 --------------------------------------------------------------------------------
 
 
@@ -4781,7 +5192,7 @@ Description:
   Loads .profile and runs xterm.pl.
 
 Usage:
-  xtt[.ksh]
+  xtt
 
 Notes:
   Symlink to xtt.ksh (same program).
@@ -4794,7 +5205,7 @@ Description:
   Loads .profile and runs xterm.pl.
 
 Usage:
-  xtt[.ksh]
+  xtt
 --------------------------------------------------------------------------------
 
 
@@ -4806,9 +5217,14 @@ Description:
 
 Usage:
   yt2txt [-l lang] [-o name] [-d dir] [-u] URL|VIDEO_ID
-  Accepts watch?v=, youtu.be/, /shorts/, /live/, /embed/ URLs (playlist
-  and timestamp tails are ignored) or a bare 11-character video id.
-  -l lang   caption language (default: en; e.g. de for German)
+  YouTube: accepts watch?v=, youtu.be/, /shorts/, /live/, /embed/ URLs
+  (playlist and timestamp tails are ignored) or a bare 11-character id.
+  Other sites (MSN, Vimeo, news sites, …): any URL yt-dlp supports is
+  passed through as given.
+  QUOTE THE URL if it contains & or ? — otherwise the shell cuts it at
+  the & and runs the command in the background.
+  -l lang   caption language (default: en; also matches regional variants
+            such as en-US, en-GB; e.g. de for German)
   -o name   output base name (default: the video title, filename-safe,
             trimmed to ~80 chars, e.g. Your_Mind_Isn_t_What_You_Think_...)
   -d dir    output directory (default: $YT2TXT_DIR, else ~/Documents)
@@ -4827,9 +5243,14 @@ Description:
 
 Usage:
   yt2txt [-l lang] [-o name] [-d dir] [-u] URL|VIDEO_ID
-  Accepts watch?v=, youtu.be/, /shorts/, /live/, /embed/ URLs (playlist
-  and timestamp tails are ignored) or a bare 11-character video id.
-  -l lang   caption language (default: en; e.g. de for German)
+  YouTube: accepts watch?v=, youtu.be/, /shorts/, /live/, /embed/ URLs
+  (playlist and timestamp tails are ignored) or a bare 11-character id.
+  Other sites (MSN, Vimeo, news sites, …): any URL yt-dlp supports is
+  passed through as given.
+  QUOTE THE URL if it contains & or ? — otherwise the shell cuts it at
+  the & and runs the command in the background.
+  -l lang   caption language (default: en; also matches regional variants
+            such as en-US, en-GB; e.g. de for German)
   -o name   output base name (default: the video title, filename-safe,
             trimmed to ~80 chars, e.g. Your_Mind_Isn_t_What_You_Think_...)
   -d dir    output directory (default: $YT2TXT_DIR, else ~/Documents)

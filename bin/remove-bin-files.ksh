@@ -135,7 +135,16 @@ if [[ ${#REMOVED[@]} -eq 0 ]]; then
     exit 0
 fi
 
-print "### Step 3: git commit and push"
+print "### Step 3: update the bin usage report (staged into this commit)"
+if ! ksh "$SS_DIR/bin/update_bin_usage.ksh" -s; then
+    print "Error: update_bin_usage.ksh failed -- the removal is staged but NOT committed."
+    print "Fix the report, then: cd $SS_DIR && git commit && git push origin main"
+    exit 1
+fi
+cd "$SS_DIR" || exit 1
+print ""
+
+print "### Step 4: git commit and push"
 typeset FILELIST="${REMOVED[@]}"
 if git commit -m "Remove: ${FILELIST}"; then
     print ""

@@ -1,19 +1,31 @@
 #!/usr/bin/env python3
 """
-bin_usage_report.py - build ~/Documents/bin_usage.txt, a quick reference of
-every executable in ~/bin (description, usage, notes per file).
+bin_usage_report.py - build bin_usage.txt, a quick reference of every
+executable in ~/bin (description, usage, notes per file).
 
 Usage:
-    bin_usage_report.py      (normally run via bin_usage_report.ksh)
+    bin_usage_report.py            report; stop and list any file with no
+                                   e(...) entry, with a drafted entry for each
+    bin_usage_report.py --draft    add the drafted entries to the repo copy of
+                                   this file, then report (used by
+                                   update_bin_usage.ksh)
+
+Writes ~/Projects/SS/docs/bin_usage.txt (the copy kept in GitHub, which
+setup.ksh installs) and ~/Documents/bin_usage.txt.
 
 Descriptions are hand-written in the e(...) entries below. Usage text is
-copied from each script's own USAGE header when it has one. A new ~/bin
-file with no e(...) entry stops the run and is listed, so add one.
+copied from each script's own USAGE header when it has one. Drafted entries
+come from a script's PURPOSE section or first header paragraph; a script
+with no header comment gets a "NO HEADER COMMENT" placeholder to fill in.
 """
-import os, textwrap
+import os, sys, json, time, textwrap
 
 BIN = os.path.expanduser("~/bin")
+REPO = os.path.expanduser("~/Projects/SS")
+REPO_OUT = os.path.join(REPO, "docs", "bin_usage.txt")
 OUT = os.path.expanduser("~/Documents/bin_usage.txt")
+SELF_SRC = os.path.join(REPO, "bin", "bin_usage_report.py")
+DRAFT_MARK = "# ==== end of e(...) entries; --draft inserts new ones above ===="
 SEP = "-" * 80
 
 # name -> (summary, usage lines, notes)
@@ -100,15 +112,31 @@ e("build_german_vocab.py",
    "VOCAB_OUT_DIR=~/Documents build_german_vocab.py"],
   "Requires python3 + openpyxl. Normally run via german-vocab.ksh.")
 e("bin_usage_report.py",
-  "Builds ~/Documents/bin_usage.txt: one block per executable in ~/bin with "
-  "Description, Usage (copied from the script's own USAGE header when "
-  "present) and Notes.",
-  ["bin_usage_report.py   (normally via bin_usage_report.ksh)"],
-  "Descriptions are hand-written e(...) entries in this file; a new ~/bin "
-  "file without one stops the run and is listed.")
+  "Builds bin_usage.txt (in ~/Projects/SS/docs and ~/Documents): one block "
+  "per executable in ~/bin with Description, Usage (copied from the "
+  "script's own USAGE header when present) and Notes.",
+  ["bin_usage_report.py            (normally via bin_usage_report.ksh / br)",
+   "bin_usage_report.py --draft    add drafted entries for new files"],
+  "Descriptions are hand-written e(...) entries in this file. Without "
+  "--draft, a new ~/bin file with no entry stops the run and a drafted "
+  "entry is printed. Also lists entries added/removed since the repo copy "
+  "and e(...) entries for files no longer in ~/bin.")
 e("bin_usage_report.ksh",
-  "Wrapper for bin_usage_report.py: regenerates ~/Documents/bin_usage.txt.",
-  ["bin_usage_report"])
+  "Wrapper for bin_usage_report.py: regenerates bin_usage.txt in "
+  "~/Projects/SS/docs and ~/Documents. Does not commit; use "
+  "update_bin_usage for that.",
+  ["bin_usage_report   (alias br)"])
+e("update_bin_usage.ksh",
+  "Keeps the bin usage report in step with ~/bin and in GitHub: runs "
+  "setup.ksh, regenerates docs/bin_usage.txt (drafting descriptions for new "
+  "scripts from their header comments and flagging ones with none), runs "
+  "setup.ksh again to install it to ~/Documents, stages it, shows the "
+  "changes, then commits and pushes after a y/n.",
+  ["update_bin_usage.ksh        regenerate, show changes, confirm, commit, push",
+   "update_bin_usage.ksh -s     stage only (the calling script commits)"],
+  "Called with -s by git_bin, install-bin-files, remove-bin-files and "
+  "git_push (SS repo only), so the report goes in the same commit as the "
+  "bin change. Log: ~/logs/update_bin_usage.<timestamp>.log")
 e("bump_volume.ksh",
   "Applies a simple volume multiplier to an MP3 (e.g. 1.03 = +3%), "
   "writing a new file and keeping ID3 tags.",
@@ -950,6 +978,8 @@ e("install_syncall_claude_md_hook.ksh",
    "(also 'install_syncall_claude_md_hook')"],
   "Dec 2026; done its job once installed.")
 
+# ==== end of e(...) entries; --draft inserts new ones above ====
+
 import re
 
 SECTION = re.compile(r'^([A-Z][A-Za-z0-9 /()~._-]*:\s*$|[A-Z][A-Z ]{3,}$|\.[A-Z]+$|-{5,}|={5,})')
@@ -1048,18 +1078,120 @@ def fit(line, indent="  "):
                          initial_indent=indent + " " * lead,
                          subsequent_indent=indent + " " * (lead + 4))
 
-entries, missing, verbatim = [], [], 0
-names = sorted(os.listdir(BIN), key=str.lower)
-for n in names:
-    p = os.path.join(BIN, n)
-    if not os.path.isfile(p) or not os.access(p, os.X_OK):
-        continue
-    # Skip backups: any name containing "bak", or anything that lives
-    # (or whose symlink target lives) inside a folder named backup.
+#--- Drafting entries for new files ------------------------------------------
+NOISE = re.compile(r'copyright|license|gnu |version \d|^program:?$|^-+$|^=+$|'
+                   r'^[\w.~/-]+\.(k?sh|py|pl|c)$', re.I)
+
+def draft_summary(path):
+    """Draft a description from the PURPOSE section or first prose paragraph
+    of a script's header comment. Returns None if there is no header."""
+    lines = [l.strip() for l in header_lines(path)]
+    text = []
+    for i, l in enumerate(lines):          # a PURPOSE / DESCRIPTION section
+        m = re.match(r'^(purpose|description)\s*:\s*(.*)$', l, re.I)
+        if m:
+            text = [m.group(2)] if m.group(2) else []
+            for x in lines[i + 1:]:
+                if (x and SECTION.match(x)) or USAGE.match(x):
+                    break
+                if not x and text:
+                    break
+                if x:
+                    text.append(x)
+            break
+    if not text:                           # else the first prose paragraph
+        for l in lines:
+            if not l or NOISE.search(l) or USAGE.match(l) or SECTION.match(l):
+                if text:
+                    break
+                continue
+            text.append(l)
+    s = " ".join(" ".join(text).split())
+    base = os.path.basename(path)
+    s = re.sub(r'^' + re.escape(base) + r'\s*[-—:]+\s*', '', s)
+    if not s:
+        return None
+    s = s[0].upper() + s[1:]
+    if len(s) > 400:                       # keep it short: cut at a sentence
+        cut = s.rfind(". ", 0, 400)
+        s = s[:cut + 1] if cut > 100 else s[:397] + "..."
+    return s
+
+def draft_entry(name):
+    """Return (python source for an e(...) entry, summary, flagged?)."""
+    summary = draft_summary(os.path.join(BIN, name))
+    today = time.strftime("%Y-%m-%d")
+    if summary:
+        notes, flagged = f"DRAFT {today}: drafted from the header comment; review.", False
+    else:
+        summary = "NO HEADER COMMENT - description needed."
+        notes, flagged = f"FLAG {today}: no header comment to draft from; write one.", True
+    chunks = textwrap.wrap(summary, 66, drop_whitespace=False) or [summary]
+    q = lambda t: json.dumps(t, ensure_ascii=False)
+    src = (f"e({q(name)},\n" +
+           "\n".join("  " + q(c) for c in chunks) + ",\n" +
+           f"  [],\n  {q(notes)})\n")
+    return src, summary, flagged
+
+def add_drafts_to_source(srcs):
+    with open(SELF_SRC, encoding="utf-8") as f:
+        code = f.read()
+    mark = "\n" + DRAFT_MARK + "\n"        # the marker line itself, not the
+    if mark not in code:                   # DRAFT_MARK = "..." definition
+        raise SystemExit(f"Marker line not found in {SELF_SRC}; cannot add drafts.")
+    code = code.replace(mark, "\n" + "".join(srcs) + DRAFT_MARK + "\n", 1)
+    with open(SELF_SRC, "w", encoding="utf-8") as f:
+        f.write(code)
+
+def skip(n, p):
+    """Backups: any name containing "bak", or anything that lives (or whose
+    symlink target lives) inside a folder named backup."""
     real = os.path.realpath(p)
-    if "bak" in n.lower() or "bak" in os.path.basename(real).lower() or \
-       any(d.lower() == "backup" for d in os.path.dirname(real).split(os.sep)):
-        continue
+    return ("bak" in n.lower() or "bak" in os.path.basename(real).lower() or
+            any(d.lower() == "backup" for d in os.path.dirname(real).split(os.sep)))
+
+def src_name(n):
+    p = os.path.join(BIN, n)
+    return os.path.basename(os.readlink(p)) if os.path.islink(p) else n
+
+DRAFT = "--draft" in sys.argv[1:]
+names = sorted(os.listdir(BIN), key=str.lower)
+listed = [n for n in names
+          if os.path.isfile(os.path.join(BIN, n))
+          and os.access(os.path.join(BIN, n), os.X_OK)
+          and not skip(n, os.path.join(BIN, n))]
+
+# Files (or symlink targets) with no e(...) entry: draft one for each.
+new = sorted({src_name(n) for n in listed} - set(D), key=str.lower)
+if new:
+    drafts = [(s,) + draft_entry(s) for s in new]
+    print(f"{len(new)} file(s) in ~/bin with no description:")
+    for name, src, summary, flagged in drafts:
+        print(f"  {'FLAG  ' if flagged else 'draft '} {name}: {summary}")
+    if not DRAFT:
+        print("\nDrafted entries (paste above the '==== end of e(...) entries' "
+              "line, or rerun with --draft):\n")
+        print("".join(d[1] for d in drafts))
+        raise SystemExit(f"missing descriptions: {new}")
+    add_drafts_to_source([d[1] for d in drafts])
+    print(f"Added {len(new)} drafted entr{'y' if len(new) == 1 else 'ies'} to {SELF_SRC}")
+    for name, src, summary, flagged in drafts:
+        notes = f"{'FLAG' if flagged else 'DRAFT'} {time.strftime('%Y-%m-%d')}: " + (
+            "no header comment to draft from; write one." if flagged
+            else "drafted from the header comment; review.")
+        e(name, summary, [], notes)
+
+# e(...) entries with no matching file left in ~/bin (safe to delete).
+present = {n for n in names if not skip(n, os.path.join(BIN, n))}
+stale = sorted((set(D) - present), key=str.lower)
+stale = [s for s in stale if "bak" not in s.lower()]
+if stale:
+    print("e(...) entries for files no longer in ~/bin (can be deleted from "
+          "bin_usage_report.py):\n  " + "\n  ".join(stale))
+
+entries, missing, verbatim = [], [], 0
+for n in listed:
+    p = os.path.join(BIN, n)
     src, notes_pre = n, []
     if os.path.islink(p):
         src = os.path.basename(os.readlink(p))
@@ -1086,6 +1218,27 @@ for n in names:
 
 if missing:
     raise SystemExit(f"missing descriptions: {missing}")
-with open(OUT, "w") as f:
-    f.write("".join(entries))
+
+# What changed relative to the copy kept in GitHub.
+def files_in(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return {l[6:].strip() for l in f if l.startswith("File:\t")}
+    except OSError:
+        return set()
+
+report = "".join(entries)
+outs = [OUT]
+if os.path.isdir(os.path.dirname(REPO_OUT)):
+    old = files_in(REPO_OUT)
+    now = {n for n in listed}
+    added, removed = sorted(now - old, key=str.lower), sorted(old - now, key=str.lower)
+    if old:
+        print("Entries added:   " + (", ".join(added) or "none"))
+        print("Entries removed: " + (", ".join(removed) or "none"))
+    outs.insert(0, REPO_OUT)
+for o in outs:
+    with open(o, "w", encoding="utf-8") as f:
+        f.write(report)
 print(len(entries), "entries;", verbatim, "with usage copied from the script")
+print("Wrote: " + "  ".join(o.replace(os.path.expanduser("~"), "~") for o in outs))

@@ -57,6 +57,10 @@ for f in "$@"; do
     git add bin/${f##*/} || exit 1
 done
 
+# Regenerate and stage the bin usage report so it rides in this commit.
+ksh $REPO/bin/update_bin_usage.ksh -s ||
+    { print -u2 "Error: update_bin_usage.ksh failed; nothing committed."; exit 1; }
+
 if git diff --cached --quiet; then
     print "Nothing new to commit; the repo already has these versions."
     exit 0

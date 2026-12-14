@@ -62,6 +62,16 @@ fi
 # Change to repository directory
 cd "${projects_dir}/${repository}" || error_check $?
 
+# ShellSetup (SS) only: regenerate and stage the bin usage report so any
+# change to bin/ is pushed together with an up-to-date report.
+if [[ "$(pwd -P)" == "$(cd "${projects_dir}/SS" 2>/dev/null && pwd -P)" ]]
+then
+	ksh bin/update_bin_usage.ksh -s || {
+		print "Error: update_bin_usage.ksh failed; nothing pushed."
+		exit 1
+	}
+fi
+
 # Show files to be staged and prompt for confirmation
 print
 print "Files to be staged:"
