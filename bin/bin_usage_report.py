@@ -935,6 +935,21 @@ e("cleanup_defunct_bin.ksh",
   "~/logs/cleanup_defunct_bin.<timestamp>.log. One-off cleanup; likely "
   "obsolete once all hosts are clean.")
 
+e("copy_claude_md.ksh",
+  "Copies ~/.claude/CLAUDE.md into a visible folder (default ~/Documents/Claude) "
+  "so Claude Duet's Mac file search, which skips hidden folders, can read it. "
+  "Copies only when the source changed.",
+  ["copy_claude_md.ksh [destination_dir]    (also 'copy_claude_md')"],
+  "Called automatically at the end of syncAll (Dec 2026); a failed copy "
+  "only warns and does not fail the sync.")
+e("install_syncall_claude_md_hook.ksh",
+  "One-shot installer: places copy_claude_md.ksh and the updated "
+  "syncAllProjects.py from ~/Downloads into ~/Projects/SS/bin, with backups "
+  "and a y/n diff check before replacing syncAllProjects.py. No git.",
+  ["cd ~/Downloads && install_syncall_claude_md_hook.ksh    "
+   "(also 'install_syncall_claude_md_hook')"],
+  "Dec 2026; done its job once installed.")
+
 import re
 
 SECTION = re.compile(r'^([A-Z][A-Za-z0-9 /()~._-]*:\s*$|[A-Z][A-Z ]{3,}$|\.[A-Z]+$|-{5,}|={5,})')
