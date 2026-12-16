@@ -487,6 +487,71 @@ source shebang.ksh
 # Always set symbolic links
 set_symbolic_links
 
+install_claude_md() {
+    #---------------------------------------------------------------------------
+    # Function:
+    #   install_claude_md()
+    #
+    # Purpose:
+    #   Keep ~/.claude/CLAUDE.md (Claude's standing instructions) in step with
+    #   the master copy in this repo, claude/CLAUDE.md. Not done through
+    #   backup_install: that appends "#---" trailer lines, which Markdown
+    #   would render as headings, and dots/ only installs as ~/.<name>.
+    #
+    #   Claude usually edits ~/.claude/CLAUDE.md directly, so this works both
+    #   ways, using ~/.claude/.CLAUDE.md.installed (the last version
+    #   installed or copied) to tell which side changed:
+    #     repo changed (e.g. after git pull)  -> install it to ~/.claude
+    #     ~/.claude changed (local edit)      -> copy it into the repo; commit it
+    #     both changed                        -> touch nothing; show the diff
+    #   With no record yet (first run on a machine), the repo copy wins and
+    #   the old ~/.claude/CLAUDE.md is backed up to ~/.claude/backup/.
+    #
+    # Usage:
+    #   install_claude_md
+    #---------------------------------------------------------------------------
+    typeset repo=claude/CLAUDE.md
+    typeset home=~/.claude/CLAUDE.md
+    typeset last=~/.claude/.CLAUDE.md.installed
+    typeset bdir=~/.claude/backup
+    typeset ts=$(date +%Y_%m_%d-%H:%M:%S)
+
+    print "install_claude_md():"
+    [[ -f $repo ]] || { print "\t$repo not in repo -- skipped."; return; }
+    mkdir -p ~/.claude $bdir
+
+    if [[ ! -f $home ]]; then
+        $cp $repo $home && $cp $repo $last
+        print $home >> logs/installation_list.log
+        print "\tInstalled $home (none was there)."
+    elif cmp -s $repo $home; then
+        cmp -s $repo $last 2>/dev/null || $cp $repo $last
+        print "\t$home is up to date."
+    elif [[ ! -f $last ]]; then
+        $cp $home $bdir/CLAUDE.md.$ts
+        $cp $repo $home && $cp $repo $last
+        print $home >> logs/installation_list.log
+        print "\tFirst install on this machine: repo copy installed to $home."
+        print "\tPrevious version backed up to $bdir/CLAUDE.md.$ts"
+    elif cmp -s $home $last; then
+        $cp $home $bdir/CLAUDE.md.$ts
+        $cp $repo $home && $cp $repo $last
+        print $home >> logs/installation_list.log
+        print "\tRepo copy changed: installed to $home (backup in $bdir)."
+    elif cmp -s $repo $last; then
+        $cp $home $repo && $cp $home $last
+        print "$PWD/$repo" >> logs/installation_list.log
+        print "\t$home was edited here: copied into $repo."
+        print "\tCommit and push it, e.g.: git_push.ksh (repository SS)"
+    else
+        print "\tWARNING: both $home and $repo changed since the last install."
+        print "\tNothing was changed. Merge them by hand, then rerun setup.ksh:"
+        diff $repo $home | sed 's/^/\t/'
+    fi
+} # install_claude_md()
+
+install_claude_md
+
 print
 print $line
 print "Installation Report"
