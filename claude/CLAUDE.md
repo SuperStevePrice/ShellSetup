@@ -21,6 +21,10 @@ Propose adding the general lessons to these standing instructions, and add them 
 When troubleshooting my Mac or local network, start with read-only diagnostics before giving generic checklists. If you can't run them yourself, give me a single script that collects them.
 - For audio or video going to the wrong place, first ask which devices *did* play it and whether any Bluetooth headphones or speakers were recently paired, before suspecting software updates.
 - Ask how devices are physically connected (e.g. HDMI ARC vs optical) before giving connection-specific fixes.
+- For a device that won't get online, first ask what the device is, whether its status says "not connected" or "connected, no internet," and whether other devices on that network work — before following the error message's wording.
+- If a problem began right after a software update, suspect the update (e.g. a replaced driver) before anything else.
+- When giving app UI steps (menus, settings pages), look at my actual screen first (ask for a screenshot if you can't take one) rather than naming menu items inferred from URLs or docs.
+- For Claude login or connection errors, first check which account type is signed in (claude.ai subscription vs. API/Console billing) before trusting the error message's wording.
 
 ## Current affairs
 When I bring up current events, search the web first and answer from up-to-date facts. Don't tell me your training ended before the event, and don't make claims from older knowledge that you later have to retract. Still say when sources disagree or a claim can't be confirmed.
