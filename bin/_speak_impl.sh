@@ -540,6 +540,19 @@ is_divider_line() {
     [[ -z "$stripped" ]]
 }
 
+# Clean text on its way to the VOICE only (never what's printed on
+# screen). An en/em dash standing right after punctuation -- e.g.
+# Erlkönig's "Mein Sohn, es ist ein Nebelstreif. —" -- is read aloud by
+# German voices like Anna as the word "Gedankenstrich" (about a second
+# of extra speech). A dash glued to a word ("Heer—"), mid-line
+# ("aus — ich") or between years ("1943–2001") is handled fine, so only
+# the after-punctuation case is touched: the dash is simply dropped,
+# since the punctuation before it already gives the pause.
+# Reads stdin, writes stdout, so it works per line or on a whole file.
+voice_clean() {
+    perl -CSD -pe 's/([.,;:!?"\x{201C}\x{201D}\x{201E}\x{00AB}\x{00BB}\x{2019})\]])\s*[\x{2013}\x{2014}]+/$1/g'
+}
+
 strip_comments_to_tmp() {
     typeset src="$1"
     typeset tmp line
@@ -548,7 +561,7 @@ strip_comments_to_tmp() {
         [[ "$line" == '#'* ]] && continue
         is_divider_line "$line" && continue
         printf '%s\n' "$line"
-    done < "$src" > "$tmp"
+    done < "$src" | voice_clean > "$tmp"
     printf '%s' "$tmp"
 }
 
@@ -948,7 +961,7 @@ run_with_controls() {
 # is identical regardless of platform.
 
 speak_text() {   # speak a single line/string of text
-    typeset text="$1"
+    typeset text="$(printf "%s\n" "$1" | voice_clean)"
     case "$PLATFORM" in
         darwin) run_with_controls say "${SAY_ARGS[@]}" "$text" ;;
         linux)  run_with_controls espeak-ng "${SAY_ARGS[@]}" "$text" ;;
@@ -973,7 +986,7 @@ speak_stdin() {  # speak whatever's piped in on stdin, skipping comment/divider 
         [[ "$line" == '#'* ]] && continue
         is_divider_line "$line" && continue
         printf '%s\n' "$line"
-    done > "$tmp"
+    done | voice_clean > "$tmp"
     case "$PLATFORM" in
         darwin) run_with_controls say "${SAY_ARGS[@]}" -f "$tmp" ;;
         linux)  run_with_controls espeak-ng "${SAY_ARGS[@]}" -f "$tmp" ;;
@@ -982,7 +995,7 @@ speak_stdin() {  # speak whatever's piped in on stdin, skipping comment/divider 
 }
 
 speak_translation_text() {   # speak one translated line, using the TARGET voice/rate (TRANS_SAY_ARGS), not the source's
-    typeset text="$1"
+    typeset text="$(printf "%s\n" "$1" | voice_clean)"
     case "$PLATFORM" in
         darwin) run_with_controls say "${TRANS_SAY_ARGS[@]}" "$text" ;;
         linux)  run_with_controls espeak-ng "${TRANS_SAY_ARGS[@]}" "$text" ;;
@@ -1196,7 +1209,7 @@ speak_lines_streamed() {
             [[ -z "$line" ]] && continue
 
             printf '%s\n' "$line"
-            printf '%s\n' "$line" >&9 2>/dev/null
+            printf "%s\n" "$line" | voice_clean >&9 2>/dev/null
 
             typeset nwords pause
             nwords=$(printf '%s\n' "$line" | wc -w)
