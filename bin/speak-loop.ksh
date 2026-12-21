@@ -42,10 +42,11 @@
 #
 # If textfile.txt is not a fully qualified path (i.e. doesn't start
 # with /), the CURRENT DIRECTORY is checked first -- same precedence
-# 'speak' itself uses -- and only if nothing matches there does it fall
-# back to the base name in ~/Documents/speak_txt. So "laura li_fold.txt" above
-# resolves to ./laura li_fold.txt if that exists here, else
-# ~/Documents/speak_txt/laura li_fold.txt.
+# 'speak' itself uses -- and only if nothing matches there is the base
+# name looked for in, in order: ~/Documents/speak_txt,
+# ~/Documents/FavoritePoems/Texts/German, .../Texts/English (SPEAK_PATH,
+# colon-separated, overrides that list). If it's in none of them, the
+# error lists every place searched.
 #
 # Wildcards are allowed in the base name (e.g. freude*.txt), whether
 # the shell expands them for you (because you ran from a directory
@@ -65,8 +66,35 @@ typeset -a speak_args
 typeset textfile
 integer n
 
-# Default folder for bare filenames not found in the current directory.
-typeset SPEAK_DIR="$HOME/Documents/speak_txt"
+# Where a bare filename / pattern is looked for, in order, after the
+# current directory. Same default list as speak (_speak_impl.sh) --
+# change both. backup/ and other old folders are deliberately NOT
+# searched, so a stale copy is never picked up. Override with
+# SPEAK_PATH (colon-separated).
+typeset -a SPEAK_DIRS
+if [[ -n $SPEAK_PATH ]]; then
+    typeset _oifs=$IFS; IFS=:
+    SPEAK_DIRS=($SPEAK_PATH)
+    IFS=$_oifs
+else
+    SPEAK_DIRS=(
+        "$HOME/Documents/speak_txt"
+        "$HOME/Documents/FavoritePoems/Texts/German"
+        "$HOME/Documents/FavoritePoems/Texts/English"
+    )
+fi
+
+# First folder in SPEAK_DIRS holding a file with this base name, else "".
+function find_in_speak_dirs {
+    typeset d
+    for d in "${SPEAK_DIRS[@]}"; do
+        if [[ -f $d/$1 ]]; then
+            print -r -- "$d/$1"
+            return 0
+        fi
+    done
+    return 1
+}
 
 integer forever=0
 integer spanish=0
@@ -162,7 +190,7 @@ while (( idx >= 0 )); do
         # instead.
         cand_resolved=$cand
     else
-        cand_resolved="$SPEAK_DIR/${cand##*/}"
+        cand_resolved=$(find_in_speak_dirs "${cand##*/}")
     fi
     if [[ -f $cand_resolved ]]; then
         trailing_resolved=("$cand_resolved" "${trailing_resolved[@]}")
@@ -215,12 +243,29 @@ else
         # fall back to ~/Documents/speak_txt using just the base name (any
         # directory part given on the command line is dropped for this
         # fallback).
+        # Nothing usable here -- search every SPEAK_DIRS folder with
+        # just the base name, collecting matches from ALL of them (so
+        # Ode*.txt finds the stanza files in speak_txt AND the full
+        # Ode in FavoritePoems). If the same file name turns up in two
+        # folders, the earlier folder wins and the later one is skipped.
         if (( ${#matches[@]} == 0 )); then
-            textfile="$SPEAK_DIR/${textfile##*/}"
-            IFS=
-            matches=( $textfile )
-            IFS=$old_ifs
-            filter_to_files
+            typeset sd m mb seen=" "
+            typeset -a all_matches
+            for sd in "${SPEAK_DIRS[@]}"; do
+                [[ -d $sd ]] || continue
+                IFS=
+                matches=( $sd/${orig_pattern##*/} )
+                IFS=$old_ifs
+                filter_to_files
+                for m in "${matches[@]}"; do
+                    mb=${m##*/}
+                    [[ $seen == *" $mb "* ]] && continue
+                    seen+="$mb "
+                    all_matches+=("$m")
+                done
+            done
+            matches=("${all_matches[@]}")
+            (( ${#matches[@]} > 0 )) && textfile=${orig_pattern##*/}
         fi
     fi
 
@@ -233,9 +278,22 @@ else
             fi
         else
             if (( spanish )); then
-                print -u2 "Error: archivo '$textfile' no encontrado"
+                print -u2 "Error: '$orig_pattern' no encontrado. Se busco en:"
             else
-                print -u2 "Error: file '$textfile' not found"
+                print -u2 "Error: '$orig_pattern' not found. Looked in:"
+            fi
+            if [[ $orig_pattern == /* ]]; then
+                print -u2 "  ${orig_pattern%/*}"
+            else
+                print -u2 "  $PWD  (current directory)"
+                typeset sd
+                for sd in "${SPEAK_DIRS[@]}"; do
+                    if [[ -d $sd ]]; then
+                        print -u2 "  $sd"
+                    else
+                        print -u2 "  $sd  (folder missing)"
+                    fi
+                done
             fi
         fi
         exit 1

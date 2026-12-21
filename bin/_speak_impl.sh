@@ -70,8 +70,25 @@ typeset BFLAG=""       # set if -b (block/paragraph/stanza translation mode) was
 
 typeset USAGE_FILE="$HOME/Documents/speak.usage"
 
-# Default folder for bare filenames not found in the current directory.
-typeset SPEAK_DIR="$HOME/Documents/speak_txt"
+# Where a bare filename (no "/") is looked for, in order, after the
+# current directory. Poems live in exactly two homes:
+#   speak_txt                 -- excerpts, stanzas, non-collection poems
+#   FavoritePoems/Texts/...   -- the Apple Music collection poems
+# backup/ and other old folders are deliberately NOT searched, so a stale
+# copy can never be read by mistake. Override with SPEAK_PATH (colon-
+# separated). speak-loop.ksh keeps the same default list -- change both.
+typeset -a SPEAK_DIRS
+if [[ -n "$SPEAK_PATH" ]]; then
+    typeset _oifs="$IFS"; IFS=:
+    SPEAK_DIRS=($SPEAK_PATH)
+    IFS="$_oifs"
+else
+    SPEAK_DIRS=(
+        "$HOME/Documents/speak_txt"
+        "$HOME/Documents/FavoritePoems/Texts/German"
+        "$HOME/Documents/FavoritePoems/Texts/English"
+    )
+fi
 
 usage() {
     printf '%s\n' "Usage: $0 <textfile|-> [-v voice] [-g [voice]] [-e [voice]] [-s [voice]] [-f [voice]] [-r rate] [-o outfile] [-p] [-n] [-c] [-x lang] [-b]"
@@ -98,11 +115,11 @@ USAGE
 
 ARGUMENTS
     <textfile>        Path to a text file to read aloud. A bare filename
-                       (no "/") is first looked for in the current
-                       directory, as always; if not found there, it's
-                       looked for in ~/Documents/speak_txt instead. If
-                       that folder doesn't exist, you'll be prompted
-                       for the full path.
+                       (no "/") is looked for in the current directory,
+                       then ~/Documents/speak_txt, then
+                       ~/Documents/FavoritePoems/Texts/German, then
+                       .../Texts/English. First match wins. If none has
+                       it, every place searched is listed.
     -                  Read from stdin instead of a file (e.g. for piping).
                        Example: echo "hello" | speak -
 
@@ -347,10 +364,10 @@ NOTES
       working directory gives a clear "file not found", instead of the
       filename silently being swallowed as a bogus voice name.
     - A bare filename (no "/") is checked in the current directory
-      first, as always. If not found there, ~/Documents/speak_txt is
-      tried next. If that folder doesn't exist, you'll be prompted for the full
-      path instead. Give a relative (e.g. ./notes.txt) or absolute path
-      directly to bypass this and use that path as-is.
+      first, then ~/Documents/speak_txt, then
+      ~/Documents/FavoritePoems/Texts/German and .../English (set
+      SPEAK_PATH, colon-separated, to change that list). Give a relative
+      (e.g. ./notes.txt) or absolute path to use that path as-is.
     - Voice NAMES are platform-specific (see -g/-e/-s/-f/-v above); everything
       else (-r, -p, -n, -c, -o's behavior, -t) works the same way on both.
     - -c only works in plain -p mode (no -n, no -o); elsewhere it's
@@ -1473,38 +1490,43 @@ if [[ -n "$OUTFILE" ]]; then
     esac
 fi
 
-# --- Resolve default directory for a bare filename ---------------------
-# If INPUT is a bare filename (no "/"), the CURRENT DIRECTORY is checked
-# first, same as always -- this is what lets "speak poem.txt" keep
-# working from inside ~/Projects/SS or anywhere else the file actually
-# lives. Only if it's NOT found there does $SPEAK_DIR (~/Documents/speak_txt)
-# get tried as a fallback default location. If it doesn't exist either, prompt
-# for the full path instead. A relative path like ./notes.txt or an
-# absolute path is left alone and checked as given, below.
+# --- Resolve a bare filename ------------------------------------------
+# A bare filename (no "/") is checked in the CURRENT DIRECTORY first, then
+# in each of $SPEAK_DIRS in order; the first match wins. A path with a
+# "/" (./notes.txt, /full/path) is used exactly as given.
 if [[ "$INPUT" != "-" ]]; then
     case "$INPUT" in
-        */*) ;;   # a path was given -- leave it as-is
+        */*)
+            if [[ ! -f "$INPUT" ]]; then
+                printf '%s\n' "Error: path not found: $INPUT" >&2
+                exit 1
+            fi
+            ;;
         *)
             if [[ ! -f "$INPUT" ]]; then
-                # Not in the current directory -- try $SPEAK_DIR next.
-                if [[ -d "$SPEAK_DIR" ]]; then
-                    [[ -f "$SPEAK_DIR/$INPUT" ]] && INPUT="$SPEAK_DIR/$INPUT"
-                    # If it's not in $SPEAK_DIR either, leave INPUT as the
-                    # bare name -- the file-not-found check below reports it.
-                else
-                    printf '%s\n' "$SPEAK_DIR does not exist."
-                    printf '%s' "Enter the full path to the text file: "
-                    read INPUT
+                typeset _d _found=""
+                for _d in "${SPEAK_DIRS[@]}"; do
+                    if [[ -f "$_d/$INPUT" ]]; then
+                        _found="$_d/$INPUT"
+                        break
+                    fi
+                done
+                if [[ -z "$_found" ]]; then
+                    printf '%s\n' "Error: '$INPUT' not found. Looked in:" >&2
+                    printf '%s\n' "  $PWD  (current directory)" >&2
+                    for _d in "${SPEAK_DIRS[@]}"; do
+                        if [[ -d "$_d" ]]; then
+                            printf '%s\n' "  $_d" >&2
+                        else
+                            printf '%s\n' "  $_d  (folder missing)" >&2
+                        fi
+                    done
+                    exit 1
                 fi
+                INPUT="$_found"
             fi
             ;;
     esac
-fi
-
-# Real file-not-found check happens before any of this for file input.
-if [[ "$INPUT" != "-" && ! -f "$INPUT" ]]; then
-    printf '%s\n' "Error: path not found: $INPUT"
-    exit 1
 fi
 
 # Keep a Bluetooth output awake for the whole reading (see
