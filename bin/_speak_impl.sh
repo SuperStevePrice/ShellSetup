@@ -135,10 +135,13 @@ ARGUMENTS
     "Last installed:" / "End of File" footer, so that footer doesn't
     get read aloud.
 
-STANZAS
+STANZAS (poems only)
+    Any text file can be read aloud. Ordinary prose is simply read from
+    start to end; only poems offer their stanzas.
     Keep one file per poem, with a blank line between stanzas. When a
-    file has more than one stanza, speak lists them in order, with key
-    words, and asks which to recite:
+    poem has more than one stanza, speak lists the first line of each, in
+    order (the second line, if an earlier stanza began the same way),
+    and asks which to recite:
         3          stanza 3
         2-4        stanzas 2 through 4
         5-         stanza 5 to the end
@@ -147,6 +150,10 @@ STANZAS
         q          quit
     The title and author at the top are not counted as a stanza. A line
     standing alone ("Canto IV") belongs to the stanza after it.
+    A file counts as a poem if it is in FavoritePoems/Texts, has a poet
+    line with dates at the top, or has short lines that nearly all begin
+    with a capital. If speak guesses wrong: -S all reads straight
+    through, and -S 2 picks a stanza (or paragraph) of any file.
     There is no list when the text is piped in or speak is not run at a
     terminal; the whole text is read (or use -S).
 
@@ -622,17 +629,18 @@ strip_comments_to_tmp() {
 # --- Stanzas ----------------------------------------------------------------
 # One file per poem; blank lines separate the stanzas. speak_stanzas does
 # all the parsing, so the list you see and the text you hear always agree:
+#   speak_stanzas kind  FILE          "poem" or "text" (see is_poem)
 #   speak_stanzas count FILE          how many stanzas
 #   speak_stanzas title FILE          first line of the title, if any
-#   speak_stanzas list  FILE          numbered list with key words
+#   speak_stanzas list  FILE          numbered list of first lines
 #   speak_stanzas pick  FILE 2 3 4    the text of those stanzas
 #
 # Title/author: up to four short blocks at the top, ending with the one
 # that has the dates, "(1759-1805)", or Volkslied/Anonym/Traditional.
 # A lone line ("Canto IV", "* * *") goes with the stanza after it.
-# Key words are words found in no other stanza, preferring capitalized
-# ones inside a line (German nouns, names), then long ones. If stanzas
-# share a first line (Stille Nacht), the first line that differs is shown.
+# The list shows first lines. If an earlier stanza already showed the same
+# line (Stille Nacht), the next line is used instead; capitals and
+# punctuation do not count as a difference.
 #
 # The Perl below sits in single quotes: no apostrophes in it, please.
 speak_stanzas() {
@@ -673,6 +681,15 @@ speak_stanzas() {
             push @st, { pre => [@pre], body => $last };
         }
 
+        if ($mode eq "kind") {
+            my @l = map { @$_ } @blocks;
+            my @len = sort { $a <=> $b } map { length } @l;
+            my $mid = @len ? $len[@len / 2] : 0;
+            my $caps = grep { /^\W*\p{Lu}/ } @l;
+            my $poem = ($head && $mid <= 65) || ($mid <= 55 && $caps >= 0.85 * @l);
+            print $poem ? "poem\n" : "text\n";
+            exit 0;
+        }
         if ($mode eq "count") { print scalar(@st), "\n"; exit 0; }
         if ($mode eq "title") { print $blocks[0][0], "\n" if $head; exit 0; }
         if ($mode eq "pick") {
@@ -687,49 +704,36 @@ speak_stanzas() {
             exit 0;
         }
 
-        my (%in, %lines);
-        for my $s (@st) {
-            my %seen;
-            for my $l (@{$s->{body}}) {
-                $seen{lc $1} = 1 while $l =~ /(\p{L}[\p{L}\p{M}]*(?:[\x{2019}\x27]\p{L}+)*)/g;
-            }
-            $in{$_}++ for keys %seen;
-            my %sl = map { $_ => 1 } @{$s->{body}};
-            $lines{$_}++ for keys %sl;
-        }
         my $w = length(scalar @st);
         my $n = 0;
+        my %shown;
         for my $s (@st) {
-            $n++;
-            my (%score, %pos, %show);
-            my $p = 0;
+            my $line = $s->{body}[0];
             for my $l (@{$s->{body}}) {
-                while ($l =~ /(\p{L}[\p{L}\p{M}]*(?:[\x{2019}\x27]\p{L}+)*)/g) {
-                    my ($word, $k) = ($1, lc $1);
-                    my $start = $-[1];
-                    $p++;
-                    next if length($word) < 4;
-                    my $sc = length($word);
-                    $sc += 6 if $word =~ /^\p{Lu}/ && substr($l, 0, $start) =~ /[\p{L},;]\s+$/;
-                    $sc += 100 if $in{$k} == 1;
-                    if (!exists $score{$k}) { $pos{$k} = $p; $show{$k} = $word; }
-                    $score{$k} = $sc if $sc > ($score{$k} || 0);
-                }
+                (my $k = lc $l) =~ s/[^\p{L}\p{N}]+/ /g;
+                $k =~ s/^ | $//g;
+                next if $shown{$k}++;
+                $line = $l;
+                last;
             }
-            my @k = sort { $score{$b} <=> $score{$a} || $pos{$a} <=> $pos{$b} } keys %score;
-            @k = @k[0 .. 1] if @k > 2;
-            my $keys = join(", ", map { $show{$_} } sort { $pos{$a} <=> $pos{$b} } @k);
-            my ($line) = grep { $lines{$_} == 1 } @{$s->{body}};
-            $line = $s->{body}[0] unless defined $line;
             $line =~ s/^\s+//;
-            my @h = grep { /[\p{L}\p{N}]/ } map { @$_ } @{$s->{pre}};
-            my $hd = join(" / ", @h);
-            $hd = substr($hd, 0, 17) . "..." if length($hd) > 20;
-            $line = "[$hd] $line" if @h;
-            $line = substr($line, 0, 47) . "..." if length($line) > 50;
-            printf "  %*d) %-28s %s\n", $w, $n, $keys, $line;
+            $line = substr($line, 0, 67) . "..." if length($line) > 70;
+            printf "  %*d) %s\n", $w, ++$n, $line;
         }
     ' "$@"
+}
+
+# Is this file verse? Only poems get the stanza list; any other text is
+# simply read from start to end. Everything in FavoritePoems/Texts is a
+# poem. Elsewhere it goes by looks: a poet line with dates at the top, or
+# short lines that nearly all begin with a capital. -S overrides this.
+is_poem() {
+    case "$1" in
+        /*) typeset ppath="$1" ;;
+        *)  typeset ppath="$PWD/$1" ;;
+    esac
+    [[ "$ppath" == */FavoritePoems/Texts/* ]] && return 0
+    [[ "$(speak_stanzas kind "$1")" == "poem" ]]
 }
 
 # Turn "3", "2-4", "5-", "1,3,6" into a plain list of numbers, checked
@@ -1054,13 +1058,14 @@ hold_paused() {
 # single persistent say/espeak-ng process rather than going through
 # run_with_controls's own "$@" &) can reuse the identical pause/quit
 # behavior instead of duplicating it.
-# Time allowed for speaking all of a file in one call: twice the expected
-# reading time, plus 30 seconds.
+# Time allowed for one voice call, from the length of the text in file $1
+# ("-" = stdin): twice the expected reading time, plus 30 seconds. A line
+# may be a whole paragraph, so this is used for single lines too.
 whole_text_timeout() {
     typeset words wpm="$RATE"
-    words=$(wc -w < "$1")
+    if [[ "$1" == "-" ]]; then words=$(wc -w); else words=$(wc -w < "$1"); fi
     [[ -z "$wpm" || "$wpm" == *[!0-9]* || "$wpm" -eq 0 ]] && wpm=175
-    printf '%s' "$(( words * 120 / wpm + 30 ))"
+    printf '%s' "$(( words * 120 / wpm + ${SPEAK_TIMEOUT:-30} ))"
 }
 
 monitor_pid_controls() {
@@ -1076,9 +1081,8 @@ monitor_pid_controls() {
     # QUIT is NOT set, so the caller's loop just moves on to the next
     # line instead of aborting the whole run.
     #
-    # The 30s suits a single line. Whole-text calls (speak_file, -c...)
-    # set CALL_TIMEOUT from the word count, or anything longer than half
-    # a minute would be cut off mid-poem.
+    # Callers set CALL_TIMEOUT from the word count (whole_text_timeout),
+    # or anything longer than half a minute would be cut off.
     typeset -i LIMIT="${CALL_TIMEOUT:-${SPEAK_TIMEOUT:-30}}"
 
     if [[ "$HAVE_TTY" -ne 1 ]]; then
@@ -1217,10 +1221,12 @@ run_with_controls() {
 
 speak_text() {   # speak a single line/string of text
     typeset text="$(printf "%s\n" "$1" | voice_clean)"
+    CALL_TIMEOUT=$(printf '%s\n' "$text" | whole_text_timeout -)
     case "$PLATFORM" in
         darwin) run_with_controls say "${SAY_ARGS[@]}" "$text" ;;
         linux)  run_with_controls espeak-ng "${SAY_ARGS[@]}" "$text" ;;
     esac
+    CALL_TIMEOUT=""
 }
 
 speak_file() {   # speak the contents of a file, skipping comment lines
@@ -1255,10 +1261,12 @@ speak_stdin() {  # speak whatever's piped in on stdin, skipping comment/divider 
 
 speak_translation_text() {   # speak one translated line, using the TARGET voice/rate (TRANS_SAY_ARGS), not the source's
     typeset text="$(printf "%s\n" "$1" | voice_clean)"
+    CALL_TIMEOUT=$(printf '%s\n' "$text" | whole_text_timeout -)
     case "$PLATFORM" in
         darwin) run_with_controls say "${TRANS_SAY_ARGS[@]}" "$text" ;;
         linux)  run_with_controls espeak-ng "${TRANS_SAY_ARGS[@]}" "$text" ;;
     esac
+    CALL_TIMEOUT=""
 }
 
 # --- Whole-text / block translation (-x, with or without -b) --------------
@@ -1873,7 +1881,7 @@ if [[ "$INPUT" != "-" && "$STANZA_SPEC" != "all" ]]; then
             printf '%s\n' "Error: -S $STANZA_SPEC doesn't fit -- this text has $STANZA_COUNT stanza(s). Use 3, 2-4, 5-, 1,3 or all." >&2
             exit 1
         }
-    elif [[ $STANZA_COUNT -gt 1 && "$CAN_ASK" -eq 1 ]]; then
+    elif [[ $STANZA_COUNT -gt 1 && "$CAN_ASK" -eq 1 ]] && is_poem "$INPUT"; then
         printf '\n%s\n' "$(speak_stanzas title "$INPUT")"
         speak_stanzas list "$INPUT"
         while :; do
