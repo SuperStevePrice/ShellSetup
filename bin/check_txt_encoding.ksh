@@ -2,9 +2,9 @@
 #
 # check_txt_encoding.ksh
 #
-# Scans .txt files (the ones used by speak/speak-loop) for non-UTF-8
+# Scans .txt files (the ones used by speak) for non-UTF-8
 # encoding. This is the most likely reason Calibre imports a file as
-# blank/graphic-only while TextEdit, vi, and speak/speak-loop show it
+# blank/graphic-only while TextEdit, vi, and speak show it
 # fine — those tools are forgiving about encoding; Calibre's TXT
 # importer is not. Text pulled from a web page and pasted into vi
 # often carries Windows-1252/Latin-1 bytes (smart quotes, dashes,

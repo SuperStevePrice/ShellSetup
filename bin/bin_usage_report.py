@@ -711,12 +711,13 @@ e("speak.ksh",
   "Reads text aloud (macOS 'say' / Linux espeak-ng) or saves it to audio. "
   "Thin ksh wrapper around _speak_impl.sh.",
   ["speak <textfile|-> [-v voice] [-g|-e|-s|-f [voice]] [-r rate]",
-   "      [-o outfile] [-p] [-n] [-c] [-x lang] [-b]",
+   "      [-S stanzas] [-L] [-o outfile] [-p] [-n] [-c] [-x lang] [-b]",
    "speak -l | -xl | -t | -h",
    "  -g/-e/-s/-f German/English/Spanish/French  -r words/min",
-   "  -o save audio  -p print in sync  -x translate  -l list voices"],
-  "Bare filenames are looked for in . then ~/Documents. Lines starting "
-  "with # are not spoken.")
+   "  -o save audio  -p print in sync  -x translate  -l list voices",
+   "  -S 2-4 recite those stanzas (else you pick from a list)  -L loop"],
+  "Bare filenames are looked for in ., ~/Documents/speak_txt, then the "
+  "FavoritePoems texts. Lines starting with # are not spoken.")
 e("speak.ps1",
   "Windows PowerShell port of speak (System.Speech): reads text aloud or "
   "saves .wav, same flags.",
@@ -725,12 +726,6 @@ e("speak.ps1",
 e("speak.sh",
   "Bash wrapper for speak (same as speak.ksh), via _speak_impl.sh.",
   ["speak.sh <textfile> [options]   (see speak.ksh)"])
-e("speak-loop.ksh",
-  "Runs speak repeatedly on a text file until you quit; passes options "
-  "through to speak.",
-  ["speak-loop.ksh [-L] [-o outfile] [-s] [speak-options...] file.txt",
-   "  -L loop forever (SPACE pause, q quit)",
-   "  -o save translated text (needs -x)"])
 e("ssh_tss.ksh",
   "Shows Tailscale status as seen from 100.73.104.80 (macbookprolinux).",
   ["ssh_tss.ksh"])
