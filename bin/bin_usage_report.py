@@ -182,7 +182,7 @@ e("colors",
   [], "Data file with execute bit set.")
 e("commit_pending_changes.ksh",
   "One-off: commits specific pending changes in the SS repo (renamed "
-  "hostnames, speak-loop fix, aliases) and untracks .DS_Store, adding it "
+  "hostnames, speak file-search fix, aliases) and untracks .DS_Store, adding it "
   "to .gitignore.",
   ["commit_pending_changes.ksh [-s]     -s = Spanish messages"],
   "One-off script; likely obsolete.")
@@ -708,19 +708,23 @@ e("sort_voice_files.ksh",
   ["sort_voice_files.ksh [-i IN_DIR] [-s]"],
   "Default IN_DIR: ~/Documents/elevenLabsUploads")
 e("speak.ksh",
-  "Reads text aloud (macOS 'say' / Linux espeak-ng) or saves it to audio. "
+  "Reads any text file aloud (macOS 'say' / Linux espeak-ng). Asks for "
+  "stanzas (poems only), language, showing the text, looping and speed. "
   "Thin ksh wrapper around _speak_impl.sh.",
-  ["speak <textfile|-> [-v voice] [-g|-e|-s|-f [voice]] [-r rate]",
-   "      [-S stanzas] [-L] [-o outfile] [-p] [-n] [-c] [-x lang] [-b]",
-   "speak -l | -xl | -t | -h",
-   "  -g/-e/-s/-f German/English/Spanish/French  -r words/min",
-   "  -o save audio  -p print in sync  -x translate  -l list voices",
-   "  -S 2-4 recite those stanzas (else you pick from a list)  -L loop"],
+  ["speak FILE            asks for everything; Enter = default, q = quit",
+   "speak FILE [options]  an option answers its question in advance",
+   "speak -stop           stop every running speak, from any window",
+   "  -g/-e/-s/-f [voice]  German/English/Spanish/French   -v voice",
+   "  -S 6-7 stanzas (3, 2-4, 5-, 1,3, all)   -L loop until q",
+   "  -r words/min   -p show the text   -q ask nothing, use defaults",
+   "  -o save audio   -x lang translate   -b by stanza   -n -c smoother",
+   "speak -h full help   -l voices   -xl languages   -t test",
+   "While speaking: space = pause/resume, q or Control-C = stop"],
   "Bare filenames are looked for in ., ~/Documents/speak_txt, then the "
   "FavoritePoems texts. Lines starting with # are not spoken.")
 e("speak.ps1",
   "Windows PowerShell port of speak (System.Speech): reads text aloud or "
-  "saves .wav, same flags.",
+  "saves .wav, same basic flags. No questions, stanzas or looping.",
   ["powershell -ExecutionPolicy Bypass -File speak.ps1 <args>"],
   "Rate uses Windows' -10..10 scale.")
 e("speak.sh",

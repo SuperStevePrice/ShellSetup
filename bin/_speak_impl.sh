@@ -68,6 +68,8 @@ typeset CFLAG=""       # set if -c (continuous, click-free, line-synced streamin
 typeset XLANG=""       # set to the language name/code given after -x, if any
 typeset BFLAG=""       # set if -b (block/paragraph/stanza translation mode) was given, together with -x
 typeset LFLAG=""       # set if -L (loop until q) was given
+typeset QUICK=""       # set if -q (ask nothing, use the defaults) was given
+typeset ASKED=""       # set once any question has been asked
 typeset STANZA_SPEC="" # stanza numbers given after -S, if any
 typeset -a FILES       # every file / pattern named on the command line
 
@@ -94,7 +96,8 @@ else
 fi
 
 usage() {
-    printf '%s\n' "Usage: $0 <textfile|-> [-S stanzas] [-L] [-v voice] [-g [voice]] [-e [voice]] [-s [voice]] [-f [voice]] [-r rate] [-o outfile] [-p] [-n] [-c] [-x lang] [-b]"
+    printf '%s\n' "Usage: $0 <textfile|-> [-q] [-S stanzas] [-L] [-v voice] [-g [voice]] [-e [voice]] [-s [voice]] [-f [voice]] [-r rate] [-o outfile] [-p] [-n] [-c] [-x lang] [-b]"
+    printf '%s\n' "       $0 -stop         (stop any speak that is running)"
     printf '%s\n' "       $0 -l            (list available voices)"
     printf '%s\n' "       $0 -xl           (list available -x translation languages)"
     printf '%s\n' "       $0 -t            (speak English, German, then Spanish test sentences)"
@@ -112,6 +115,7 @@ as an audio file.
 
 USAGE
     speak <textfile|-> [options]
+    speak -stop
     speak -l
     speak -xl
     speak -t
@@ -134,6 +138,20 @@ ARGUMENTS
     the voice. This matters for files setup.ksh has stamped with a
     "Last installed:" / "End of File" footer, so that footer doesn't
     get read aloud.
+
+QUESTIONS
+    Just type: speak <textfile>. At a terminal, speak asks for whatever
+    the command line left out:
+        Which stanza(s)?           poems only; Enter = whole text
+        Language [e,g,s,f]         must be answered
+        Show text while speaking   Enter = yes (same as -p)
+        Loop                       Enter = no  (same as -L)
+        Words per minute           Enter = the voice's normal speed (-r)
+    q quits at any question. An option on the command line answers its
+    question in advance. -q asks nothing and uses the defaults, with the
+    Mac's own system voice if no language is given; use it in scripts.
+    When saving with -o, the text and loop questions are skipped.
+    Piped text is read without any questions.
 
 STANZAS (poems only)
     Any text file can be read aloud. Ordinary prose is simply read from
@@ -161,6 +179,9 @@ OPTIONS (any order, mixed freely)
     -S <stanzas>       Choose stanzas without being asked: -S 3, -S 2-4,
                        -S 5-, -S 1,3,6, or -S all for the whole file.
                        Example: speak OdeAnDieFreude.txt -g -p -S 2-4
+
+    -q                 Quick: ask no questions (see QUESTIONS above).
+                       Example: speak OdeAnDieFreude.txt -g -S 6-7 -q
 
     -L                 Loop: repeat the chosen stanzas until you press q.
                        Without -L they are recited once. Ignored, with a
@@ -334,6 +355,10 @@ OPTIONS (any order, mixed freely)
                        the full name) up top. Requires translate-shell,
                        same as -x. Example: speak -xl
 
+    -stop              Stop every speak that is running, whichever tab or
+                       window it was started in. Use it when you can't
+                       get to the right tab to press q. Give it alone.
+
     -l                 List every voice installed on this machine.
                        macOS:  name + locale (e.g. "Anna  de_DE").
                        Linux:  espeak-ng's own voice table (language
@@ -353,8 +378,9 @@ OPTIONS (any order, mixed freely)
                        sanity check, not an error.
 
 EXAMPLES
-    speak OdeAnDieFreude.txt -g -p              (asks which stanzas)
-    speak OdeAnDieFreude.txt -g -p -S 2-4 -L    (loops stanzas 2 to 4)
+    speak OdeAnDieFreude.txt                    (asks everything)
+    speak OdeAnDieFreude.txt -g                 (asks all but language)
+    speak OdeAnDieFreude.txt -g -S 2-4 -L -q    (loops 2 to 4, no questions)
     speak notes.txt
     speak notes.txt -r 180
     speak notes.txt -o out.m4a         (macOS)
@@ -389,7 +415,7 @@ WHILE SPEAKING
     space              Pause / resume the voice (works mid-sentence, in
                        any mode: plain, -p, -p -n, -p -c, -t — whatever
                        you're running).
-    q                  Stop speaking entirely and return to the prompt.
+    q or Control-C     Stop speaking entirely and return to the prompt.
                        In -p line-by-line mode (with or without -c),
                        this also cancels the remaining lines rather
                        than just the current one.
@@ -928,6 +954,47 @@ if [[ "$PLATFORM" == "linux" ]]; then
     fi
 fi
 
+# speak -stop: end every running speak of this user, from any window.
+# Only a shell running a script named speak, speak.ksh or speak.sh counts
+# (not an editor with the file open), plus the voices those started.
+speak_pids() {   # lines of "main PID" / "part PID"
+    ps -xo pid=,ppid=,args= | awk -v me="$$" '
+        { pid[NR] = $1; par[$1] = $2; a = $3; b = $4
+          sub(/.*\//, "", a); sub(/^-/, "", a); sub(/.*\//, "", b)
+          name[$1] = a
+          if (a ~ /^(ksh|ksh93|bash|sh)$/ && b ~ /^speak(\.ksh|\.sh)?$/ && $1 != me && $2 != me) hit[$1] = 1 }
+        END { for (i = 1; i <= NR; i++) { p = pid[i]
+                if (p in hit) print ((par[p] in hit) ? "part" : "main"), p
+                else if ((par[p] in hit) && name[p] ~ /^(say|espeak-ng|afplay)$/) print "part", p } }'
+}
+
+stop_all() {
+    typeset found mains try=0
+    found=$(speak_pids)
+    if [[ -z "$found" ]]; then
+        printf '%s\n' "No speak is running."
+        exit 0
+    fi
+    mains=$(printf '%s\n' "$found" | grep -c '^main')
+    # Scripts first, so none starts another line; CONT wakes a paused
+    # voice, which could not act on TERM otherwise.
+    printf '%s\n' "$found" | sort | while read -r _ p; do
+        kill -TERM "$p" 2>/dev/null
+        kill -CONT "$p" 2>/dev/null
+    done
+    while [[ $try -lt 15 && -n "$(speak_pids)" ]]; do
+        sleep 0.2
+        try=$((try + 1))
+    done
+    if [[ -n "$(speak_pids)" ]]; then
+        printf '%s\n' "Some of it is still running:" $(speak_pids | awk '{ print $2 }') >&2
+        exit 1
+    fi
+    printf '%s\n' "Stopped $mains running speak(s)."
+    exit 0
+}
+
+[[ "$1" == "-stop" || "$1" == "--stop" ]] && stop_all
 [[ "$1" == "-l" ]] && list_voices
 [[ "$1" == "-xl" ]] && list_languages
 
@@ -1010,11 +1077,13 @@ stop_audio_keepalive() {
     fi
 }
 
+typeset VOICE_FILE=""  # temp copy being read by the voice right now
 typeset WORK_FILE=""   # temp copy of just the chosen text, if one was made
 
 speak_cleanup() {
     stop_audio_keepalive
     [[ -n "$WORK_FILE" ]] && rm -f "$WORK_FILE"
+    [[ -n "$VOICE_FILE" ]] && rm -f "$VOICE_FILE"
     [[ "$HAVE_TTY" -eq 1 ]] && stty echo icanon < /dev/tty 2>/dev/null
 }
 trap 'speak_cleanup' EXIT
@@ -1044,7 +1113,7 @@ hold_paused() {
                 printf '%s\n' "$(ui "Resumed." "Reanudado.")" >&2
                 break
                 ;;
-            q|Q)
+            q|Q|$'\003')
                 QUIT=1
                 printf '%s\n' "$(ui "Stopped." "Detenido.")" >&2
                 break
@@ -1161,7 +1230,7 @@ monitor_pid_controls() {
                 fi
                 IGNORE_TICKS=2
                 ;;
-            q|Q)
+            q|Q|$'\003')   # \003 = Control-C, which arrives here as a key
                 drain_tty
                 kill "$cpid" 2>/dev/null
                 QUIT=1
@@ -1197,7 +1266,7 @@ line_gap() {
     IFS= read -t 0.2 -n 1 gkey < /dev/tty 2>/dev/null
     case "$gkey" in
         " ") hold_paused ;;
-        q|Q)
+        q|Q|$'\003')
             QUIT=1
             printf '%s\n' "$(ui "Stopped." "Detenido.")" >&2
             ;;
@@ -1233,6 +1302,7 @@ speak_file() {   # speak the contents of a file, skipping comment lines
     typeset f="$1"
     typeset filtered
     filtered=$(strip_comments_to_tmp "$f")
+    VOICE_FILE="$filtered"
     CALL_TIMEOUT=$(whole_text_timeout "$filtered")
     case "$PLATFORM" in
         darwin) run_with_controls say "${SAY_ARGS[@]}" -f "$filtered" ;;
@@ -1245,6 +1315,7 @@ speak_file() {   # speak the contents of a file, skipping comment lines
 speak_stdin() {  # speak whatever's piped in on stdin, skipping comment/divider lines
     typeset tmp line
     tmp=$(mktemp "${TMPDIR:-/tmp}/speak_stdin_filtered.XXXXXX")
+    VOICE_FILE="$tmp"
     while IFS= read -r line || [[ -n "$line" ]]; do
         [[ "$line" == '#'* ]] && continue
         is_divider_line "$line" && continue
@@ -1617,6 +1688,7 @@ while [[ $# -gt 0 ]]; do
         -x) XLANG="$2"; shift 2 ;;
         -b) BFLAG=1; shift ;;
         -L) LFLAG=1; shift ;;
+        -q) QUICK=1; shift ;;
         -S)
             [[ $# -lt 2 ]] && usage
             STANZA_SPEC="$2"; shift 2 ;;
@@ -1628,6 +1700,225 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -z "$INPUT" ]] && usage
+
+# --- Find the file(s) ---------------------------------------------------
+# A bare filename (no "/") is checked in the CURRENT DIRECTORY first, then
+# in each of $SPEAK_DIRS in order; the first match wins. A path with a
+# "/" (./notes.txt, /full/path) is used exactly as given. A wildcard the
+# shell left alone (quoted, or no match here) is tried in the current
+# directory, then in ALL of $SPEAK_DIRS; a name found in two of those
+# folders counts once, from the earlier folder.
+#
+# Arrays are only ever walked by value, never by index -- see
+# speak_lines_synced for why.
+typeset -a MATCHES
+typeset -i MATCH_COUNT=0
+typeset _f _d _m _before _seen _ifs
+
+add_match() {
+    [[ -f "$1" ]] || return
+    MATCHES+=("$1")
+    MATCH_COUNT=$(( MATCH_COUNT + 1 ))
+}
+
+not_found() {
+    if [[ -d "$1" ]]; then
+        printf '%s\n' "Error: '$1' is a directory, not a text file." >&2
+        exit 1
+    fi
+    printf '%s\n' "Error: '$1' not found. Looked in:" >&2
+    case "$1" in
+        */*) printf '%s\n' "  ${1%/*}/" >&2 ;;
+        *)
+            printf '%s\n' "  $PWD  (current directory)" >&2
+            for _d in "${SPEAK_DIRS[@]}"; do
+                if [[ -d "$_d" ]]; then
+                    printf '%s\n' "  $_d" >&2
+                else
+                    printf '%s\n' "  $_d  (folder missing)" >&2
+                fi
+            done
+            ;;
+    esac
+    exit 1
+}
+
+if [[ "$INPUT" != "-" ]]; then
+    for _f in "${FILES[@]}"; do
+        _before=$MATCH_COUNT
+        if [[ -f "$_f" ]]; then
+            add_match "$_f"
+        else
+            # IFS is emptied so a space in a name does not split it.
+            _ifs="$IFS"; IFS=
+            for _m in $_f; do add_match "$_m"; done
+            if [[ "$_f" != */* && $MATCH_COUNT -eq $_before ]]; then
+                _seen="/"
+                for _d in "${SPEAK_DIRS[@]}"; do
+                    for _m in "$_d"/$_f; do
+                        [[ "$_seen" == *"/${_m##*/}/"* ]] && continue
+                        [[ -f "$_m" ]] && _seen="$_seen${_m##*/}/"
+                        add_match "$_m"
+                    done
+                done
+            fi
+            IFS="$_ifs"
+        fi
+        [[ $MATCH_COUNT -eq $_before ]] && not_found "$_f"
+    done
+fi
+
+# --- Choose file(s), then stanza(s) --------------------------------------
+# Whatever is chosen ends up as one plain file in INPUT, so every mode
+# below (-p, -n, -c, -x, -b, -o, -L) works on it without knowing about
+# stanzas at all.
+typeset PICKS="" CAN_ASK=0
+typeset -i STANZA_COUNT=0 _n
+[[ "$HAVE_TTY" -eq 1 && -t 1 && -z "$QUICK" ]] && CAN_ASK=1
+
+make_work_file() {
+    WORK_FILE=$(mktemp "${TMPDIR:-/tmp}/speak_text.XXXXXX") || exit 1
+}
+
+if [[ "$INPUT" == "-" ]]; then
+    # stdin can only be read once; looping or picking needs a copy.
+    if [[ -n "$LFLAG" || -n "$STANZA_SPEC" ]]; then
+        make_work_file
+        cat > "$WORK_FILE"
+        INPUT="$WORK_FILE"
+    fi
+elif [[ $MATCH_COUNT -eq 1 ]]; then
+    for _m in "${MATCHES[@]}"; do INPUT="$_m"; done
+else
+    if [[ "$CAN_ASK" -ne 1 ]]; then
+        printf '%s\n' "Error: $MATCH_COUNT files match -- name just one:" >&2
+        for _m in "${MATCHES[@]}"; do printf '%s\n' "  $_m" >&2; done
+        exit 1
+    fi
+    printf '\n%s\n' "$(ui "$MATCH_COUNT files match:" "Coinciden $MATCH_COUNT archivos:")"
+    _n=0
+    for _m in "${MATCHES[@]}"; do
+        _n=$(( _n + 1 ))
+        printf '  %d) %s\n' "$_n" "$_m"
+    done
+    while :; do
+        speak_ask "$(ui "Which file(s)? 3, 2-4, 5- or 1,3 (q = quit): " "Que archivo(s)? 3, 2-4, 5- o 1,3 (q = salir): ")"
+        case "$REPLY_TEXT" in q|Q) exit 0 ;; esac
+        PICKS=$(speak_expand_picks "$REPLY_TEXT" "$MATCH_COUNT") && break
+        printf '%s\n' "$(ui "Invalid selection." "Seleccion invalida.")"
+    done
+    case "$PICKS" in
+        *" "*)
+            # Several files: read them in full, one after another.
+            make_work_file
+            for _d in $(printf '%s\n' "$PICKS" | tr ' ' '\n'); do
+                _n=0
+                for _m in "${MATCHES[@]}"; do
+                    _n=$(( _n + 1 ))
+                    [[ $_n -eq $_d ]] && { cat "$_m"; printf '\n'; } >> "$WORK_FILE"
+                done
+            done
+            INPUT="$WORK_FILE"
+            [[ -z "$STANZA_SPEC" ]] && STANZA_SPEC="all"
+            ;;
+        *)
+            _n=0
+            for _m in "${MATCHES[@]}"; do
+                _n=$(( _n + 1 ))
+                [[ $_n -eq $PICKS ]] && INPUT="$_m"
+            done
+            ;;
+    esac
+    PICKS=""
+fi
+
+if [[ "$INPUT" != "-" && "$STANZA_SPEC" != "all" ]]; then
+    STANZA_COUNT=$(speak_stanzas count "$INPUT")
+    if [[ -n "$STANZA_SPEC" ]]; then
+        PICKS=$(speak_expand_picks "$STANZA_SPEC" "$STANZA_COUNT") || {
+            printf '%s\n' "Error: -S $STANZA_SPEC doesn't fit -- this text has $STANZA_COUNT stanza(s). Use 3, 2-4, 5-, 1,3 or all." >&2
+            exit 1
+        }
+    elif [[ $STANZA_COUNT -gt 1 && "$CAN_ASK" -eq 1 ]] && is_poem "$INPUT"; then
+        printf '\n%s\n' "$(speak_stanzas title "$INPUT")"
+        speak_stanzas list "$INPUT"
+        while :; do
+            speak_ask "$(ui "Which stanza(s)? 3, 2-4, 5- or 1,3 (Enter = whole text, q = quit): " "Que estrofa(s)? 3, 2-4, 5- o 1,3 (Enter = todo, q = salir): ")"
+            case "$REPLY_TEXT" in
+                "") break ;;
+                q|Q) exit 0 ;;
+            esac
+            PICKS=$(speak_expand_picks "$REPLY_TEXT" "$STANZA_COUNT") && break
+            printf '%s\n' "$(ui "Invalid selection." "Seleccion invalida.")"
+        done
+        ASKED=1
+    fi
+    if [[ -n "$PICKS" ]]; then
+        _m="$WORK_FILE"
+        make_work_file
+        speak_stanzas pick "$INPUT" $(printf '%s\n' "$PICKS" | tr ' ' '\n') > "$WORK_FILE"
+        [[ -n "$_m" ]] && rm -f "$_m"
+        INPUT="$WORK_FILE"
+    fi
+fi
+
+# --- Ask for whatever the command line left out ---------------------------
+# Enter takes the default, q quits. An option given on the command line
+# answers its question in advance. Piped text is never asked about: the
+# keyboard is not where the text comes from.
+ask_yes_no() {   # ask_yes_no "question" y|n -- true for yes
+    while :; do
+        speak_ask "$1"
+        case "${REPLY_TEXT:-$2}" in
+            [Yy]*|[Ss]|[Ss][Ii]) return 0 ;;
+            [Nn]*) return 1 ;;
+            q|Q) exit 0 ;;
+        esac
+    done
+}
+
+if [[ "$CAN_ASK" -eq 1 && "$INPUT" != "-" && ${#FILES[@]} -gt 0 ]]; then
+    if [[ -z "$VOICE" ]]; then
+        ASKED=1
+        while [[ -z "$VOICE" ]]; do   # no default: ask until answered
+            speak_ask "Language [e,g,s,f]: "
+            case "$REPLY_TEXT" in
+                [Ee]*) LANG_FLAG="e"; VOICE="$ENGLISH_DEFAULT_VOICE" ;;
+                [Gg]*) LANG_FLAG="g"; VOICE="$GERMAN_DEFAULT_VOICE" ;;
+                [Ss]*) LANG_FLAG="s"; VOICE="$SPANISH_DEFAULT_VOICE" ;;
+                [Ff]*) LANG_FLAG="f"; VOICE="$FRENCH_DEFAULT_VOICE" ;;
+                q|Q) exit 0 ;;
+                *) printf '%s\n' "e = English, g = German, s = Spanish, f = French, q = quit" ;;
+            esac
+        done
+    fi
+    if [[ -z "$OUTFILE" ]]; then   # neither applies when saving to a file
+        if [[ -z "$PFLAG" ]]; then
+            ASKED=1
+            ask_yes_no "$(ui "Show text while speaking [Yn]: " "Mostrar el texto al hablar [Sn]: ")" y && PFLAG=1
+        fi
+        if [[ -z "$LFLAG" ]]; then
+            ASKED=1
+            ask_yes_no "$(ui "Loop [yN]: " "Repetir sin parar [sN]: ")" n && LFLAG=1
+        fi
+    fi
+    if [[ -z "$RATE" ]]; then
+        ASKED=1
+        while :; do
+            speak_ask "$(ui "Words per minute [Enter = the voice's normal speed]: " "Palabras por minuto [Enter = velocidad normal de la voz]: ")"
+            case "$REPLY_TEXT" in
+                "") break ;;
+                q|Q) exit 0 ;;
+                *[!0-9]*|?????*) ;;
+                *) [[ "$REPLY_TEXT" -ge 50 && "$REPLY_TEXT" -le 720 ]] && { RATE="$REPLY_TEXT"; break; } ;;
+            esac
+            printf '%s\n' "$(ui "A number from 50 to 720, please." "Un numero de 50 a 720, por favor.")"
+        done
+    fi
+elif [[ -n "$QUICK" && -z "$OUTFILE" ]]; then
+    PFLAG=1   # the default answer to "Show text while speaking"
+fi
+[[ -n "$ASKED" ]] && printf '\n'
 
 [[ -n "$VOICE" && -n "$LANG_FLAG" ]] && check_lang_match "$LANG_FLAG" "$VOICE"
 
@@ -1741,167 +2032,6 @@ if [[ -n "$OUTFILE" ]]; then
             SAY_ARGS+=("-w" "$OUTFILE")
             ;;
     esac
-fi
-
-# --- Find the file(s) ---------------------------------------------------
-# A bare filename (no "/") is checked in the CURRENT DIRECTORY first, then
-# in each of $SPEAK_DIRS in order; the first match wins. A path with a
-# "/" (./notes.txt, /full/path) is used exactly as given. A wildcard the
-# shell left alone (quoted, or no match here) is tried in the current
-# directory, then in ALL of $SPEAK_DIRS; a name found in two of those
-# folders counts once, from the earlier folder.
-#
-# Arrays are only ever walked by value, never by index -- see
-# speak_lines_synced for why.
-typeset -a MATCHES
-typeset -i MATCH_COUNT=0
-typeset _f _d _m _before _seen _ifs
-
-add_match() {
-    [[ -f "$1" ]] || return
-    MATCHES+=("$1")
-    MATCH_COUNT=$(( MATCH_COUNT + 1 ))
-}
-
-not_found() {
-    if [[ -d "$1" ]]; then
-        printf '%s\n' "Error: '$1' is a directory, not a text file." >&2
-        exit 1
-    fi
-    printf '%s\n' "Error: '$1' not found. Looked in:" >&2
-    case "$1" in
-        */*) printf '%s\n' "  ${1%/*}/" >&2 ;;
-        *)
-            printf '%s\n' "  $PWD  (current directory)" >&2
-            for _d in "${SPEAK_DIRS[@]}"; do
-                if [[ -d "$_d" ]]; then
-                    printf '%s\n' "  $_d" >&2
-                else
-                    printf '%s\n' "  $_d  (folder missing)" >&2
-                fi
-            done
-            ;;
-    esac
-    exit 1
-}
-
-if [[ "$INPUT" != "-" ]]; then
-    for _f in "${FILES[@]}"; do
-        _before=$MATCH_COUNT
-        if [[ -f "$_f" ]]; then
-            add_match "$_f"
-        else
-            # IFS is emptied so a space in a name does not split it.
-            _ifs="$IFS"; IFS=
-            for _m in $_f; do add_match "$_m"; done
-            if [[ "$_f" != */* && $MATCH_COUNT -eq $_before ]]; then
-                _seen="/"
-                for _d in "${SPEAK_DIRS[@]}"; do
-                    for _m in "$_d"/$_f; do
-                        [[ "$_seen" == *"/${_m##*/}/"* ]] && continue
-                        [[ -f "$_m" ]] && _seen="$_seen${_m##*/}/"
-                        add_match "$_m"
-                    done
-                done
-            fi
-            IFS="$_ifs"
-        fi
-        [[ $MATCH_COUNT -eq $_before ]] && not_found "$_f"
-    done
-fi
-
-# --- Choose file(s), then stanza(s) --------------------------------------
-# Whatever is chosen ends up as one plain file in INPUT, so every mode
-# below (-p, -n, -c, -x, -b, -o, -L) works on it without knowing about
-# stanzas at all.
-typeset PICKS="" CAN_ASK=0
-typeset -i STANZA_COUNT=0 _n
-[[ "$HAVE_TTY" -eq 1 && -t 1 ]] && CAN_ASK=1
-
-make_work_file() {
-    WORK_FILE=$(mktemp "${TMPDIR:-/tmp}/speak_text.XXXXXX") || exit 1
-}
-
-if [[ "$INPUT" == "-" ]]; then
-    # stdin can only be read once; looping or picking needs a copy.
-    if [[ -n "$LFLAG" || -n "$STANZA_SPEC" ]]; then
-        make_work_file
-        cat > "$WORK_FILE"
-        INPUT="$WORK_FILE"
-    fi
-elif [[ $MATCH_COUNT -eq 1 ]]; then
-    for _m in "${MATCHES[@]}"; do INPUT="$_m"; done
-else
-    if [[ "$CAN_ASK" -ne 1 ]]; then
-        printf '%s\n' "Error: $MATCH_COUNT files match -- name just one:" >&2
-        for _m in "${MATCHES[@]}"; do printf '%s\n' "  $_m" >&2; done
-        exit 1
-    fi
-    printf '\n%s\n' "$(ui "$MATCH_COUNT files match:" "Coinciden $MATCH_COUNT archivos:")"
-    _n=0
-    for _m in "${MATCHES[@]}"; do
-        _n=$(( _n + 1 ))
-        printf '  %d) %s\n' "$_n" "$_m"
-    done
-    while :; do
-        speak_ask "$(ui "Which file(s)? 3, 2-4, 5- or 1,3 (q = quit): " "Que archivo(s)? 3, 2-4, 5- o 1,3 (q = salir): ")"
-        case "$REPLY_TEXT" in q|Q) exit 0 ;; esac
-        PICKS=$(speak_expand_picks "$REPLY_TEXT" "$MATCH_COUNT") && break
-        printf '%s\n' "$(ui "Invalid selection." "Seleccion invalida.")"
-    done
-    case "$PICKS" in
-        *" "*)
-            # Several files: read them in full, one after another.
-            make_work_file
-            for _d in $(printf '%s\n' "$PICKS" | tr ' ' '\n'); do
-                _n=0
-                for _m in "${MATCHES[@]}"; do
-                    _n=$(( _n + 1 ))
-                    [[ $_n -eq $_d ]] && { cat "$_m"; printf '\n'; } >> "$WORK_FILE"
-                done
-            done
-            INPUT="$WORK_FILE"
-            [[ -z "$STANZA_SPEC" ]] && STANZA_SPEC="all"
-            ;;
-        *)
-            _n=0
-            for _m in "${MATCHES[@]}"; do
-                _n=$(( _n + 1 ))
-                [[ $_n -eq $PICKS ]] && INPUT="$_m"
-            done
-            ;;
-    esac
-    PICKS=""
-fi
-
-if [[ "$INPUT" != "-" && "$STANZA_SPEC" != "all" ]]; then
-    STANZA_COUNT=$(speak_stanzas count "$INPUT")
-    if [[ -n "$STANZA_SPEC" ]]; then
-        PICKS=$(speak_expand_picks "$STANZA_SPEC" "$STANZA_COUNT") || {
-            printf '%s\n' "Error: -S $STANZA_SPEC doesn't fit -- this text has $STANZA_COUNT stanza(s). Use 3, 2-4, 5-, 1,3 or all." >&2
-            exit 1
-        }
-    elif [[ $STANZA_COUNT -gt 1 && "$CAN_ASK" -eq 1 ]] && is_poem "$INPUT"; then
-        printf '\n%s\n' "$(speak_stanzas title "$INPUT")"
-        speak_stanzas list "$INPUT"
-        while :; do
-            speak_ask "$(ui "Which stanza(s)? 3, 2-4, 5- or 1,3 (Enter = whole text, q = quit): " "Que estrofa(s)? 3, 2-4, 5- o 1,3 (Enter = todo, q = salir): ")"
-            case "$REPLY_TEXT" in
-                "") break ;;
-                q|Q) exit 0 ;;
-            esac
-            PICKS=$(speak_expand_picks "$REPLY_TEXT" "$STANZA_COUNT") && break
-            printf '%s\n' "$(ui "Invalid selection." "Seleccion invalida.")"
-        done
-        printf '\n'
-    fi
-    if [[ -n "$PICKS" ]]; then
-        _m="$WORK_FILE"
-        make_work_file
-        speak_stanzas pick "$INPUT" $(printf '%s\n' "$PICKS" | tr ' ' '\n') > "$WORK_FILE"
-        [[ -n "$_m" ]] && rm -f "$_m"
-        INPUT="$WORK_FILE"
-    fi
 fi
 
 # Keep a Bluetooth output awake for the whole reading (see
