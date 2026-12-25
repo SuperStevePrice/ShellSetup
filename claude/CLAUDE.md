@@ -17,9 +17,14 @@ Propose adding the general lessons to these standing instructions, and add them 
 - When a generated file exists in more than one place (e.g. ~/Documents and a repo's docs/), pick one master copy and have everything else install from it. Otherwise a deploy step like setup.ksh can silently overwrite fresh output with a stale copy.
 - Any step that edits a file automatically (inserting entries, patching config) must be tested by running it twice: the second run must neither break the file nor add duplicates.
 
+## Building tools
+- Before building a list, menu or report, show me a short sample made from my real files, and start with the simplest version.
+- When changing a general-purpose tool, check that its other uses still work the way they did, not just the one being discussed.
+
 ## Debugging my scripts
 - Before testing theories, ask which exact file and command show the problem, and reproduce it in the same mode I run it.
 - "Not found" errors should list every place searched. Never search recursively through folders that hold backups or old copies.
+- For a problem that comes and goes, measure how often it happens before and after a fix.
 
 ## Troubleshooting
 When troubleshooting my Mac or local network, start with read-only diagnostics before giving generic checklists. If you can't run them yourself, give me a single script that collects them.
