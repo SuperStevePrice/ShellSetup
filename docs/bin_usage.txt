@@ -791,39 +791,6 @@ Notes:
 --------------------------------------------------------------------------------
 
 
-File:	commit_pending_changes
-
-Description:
-  One-off: commits specific pending changes in the SS repo (renamed hostnames,
-  speak file-search fix, aliases) and untracks .DS_Store, adding it to
-  .gitignore.
-
-Usage:
-  ./commit_pending_changes.ksh        (English messages)
-  ./commit_pending_changes.ksh -s     (Spanish messages)
-
-Notes:
-  Symlink to commit_pending_changes.ksh (same program). One-off script; likely
-  obsolete.
---------------------------------------------------------------------------------
-
-
-File:	commit_pending_changes.ksh
-
-Description:
-  One-off: commits specific pending changes in the SS repo (renamed hostnames,
-  speak file-search fix, aliases) and untracks .DS_Store, adding it to
-  .gitignore.
-
-Usage:
-  ./commit_pending_changes.ksh        (English messages)
-  ./commit_pending_changes.ksh -s     (Spanish messages)
-
-Notes:
-  One-off script; likely obsolete.
---------------------------------------------------------------------------------
-
-
 File:	compat_perl
 
 Description:

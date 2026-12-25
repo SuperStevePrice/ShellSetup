@@ -180,12 +180,6 @@ e("colors",
   "Not a program: a list of xterm background/foreground color pairs "
   "(CadetBlue/black, tan/black, ...).",
   [], "Data file with execute bit set.")
-e("commit_pending_changes.ksh",
-  "One-off: commits specific pending changes in the SS repo (renamed "
-  "hostnames, speak file-search fix, aliases) and untracks .DS_Store, adding it "
-  "to .gitignore.",
-  ["commit_pending_changes.ksh [-s]     -s = Spanish messages"],
-  "One-off script; likely obsolete.")
 e("compat_perl.ksh",
   "Searches the system for perl installations that have Perl/Tk and runs "
   "xt.pl with them as a compatibility test.",
