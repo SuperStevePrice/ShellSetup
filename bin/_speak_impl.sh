@@ -1905,7 +1905,7 @@ if [[ "$CAN_ASK" -eq 1 && "$INPUT" != "-" && ${#FILES[@]} -gt 0 ]]; then
     if [[ -z "$RATE" ]]; then
         ASKED=1
         while :; do
-            speak_ask "$(ui "Words per minute [Enter = the voice's normal speed]: " "Palabras por minuto [Enter = velocidad normal de la voz]: ")"
+            speak_ask "$(ui "Rate, slowest-fastest 50-720 WPM [default = 175]: " "Velocidad, lenta-rapida 50-720 PPM [normal = 175]: ")"
             case "$REPLY_TEXT" in
                 "") break ;;
                 q|Q) exit 0 ;;
