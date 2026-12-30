@@ -34,6 +34,7 @@ When troubleshooting my Mac or local network, start with read-only diagnostics b
 - If a problem began right after a software update, suspect the update (e.g. a replaced driver) before anything else.
 - When giving app UI steps (menus, settings pages), look at my actual screen first (ask for a screenshot if you can't take one) rather than naming menu items inferred from URLs or docs.
 - For Claude login or connection errors, first check which account type is signed in (claude.ai subscription vs. API/Console billing) before trusting the error message's wording.
+- When an app shows a status or error you can't see, ask for a screenshot before researching causes. If I open with a command, treat it as a clue to the problem.
 
 ## Current affairs
 When I bring up current events, search the web first and answer from up-to-date facts. Don't tell me your training ended before the event, and don't make claims from older knowledge that you later have to retract. Still say when sources disagree or a claim can't be confirmed.
