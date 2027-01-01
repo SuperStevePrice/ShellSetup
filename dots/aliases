@@ -60,9 +60,5 @@ alias ulog="cd ~/Projects/UrineLog"
 alias va="vi ~/Projects/ShellSetup/dots/aliases"    # Edit aliases source
 alias vl="view ~/Projects/ShellSetup/logs/setup.log"
 
-# OS Specific Python paths:
-if [ "$(uname)" = "Darwin" ]; then
-    alias python=/Users/steve/anaconda3/bin/python3.11
-else
-    alias python="$(which python3)"
-fi
+# Python: use whichever python3 is first in PATH:
+alias python=python3
