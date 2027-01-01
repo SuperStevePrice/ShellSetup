@@ -48,7 +48,6 @@ alias ms="morning_sleep.ksh"        # Apple Health Sleep Report
 alias nk="urine.ksh"                # Creates empty file for Urine Log commands
 alias ns="urine_log.ksh"            # Urine Log handler. Requires cmd script.
 alias perltidy="$(which perltidy) -pro=~/.perltidyrc"
-alias print="echo"       
 alias py=python                    
 alias ra=". ~/.aliases"             # Reload aliases
 alias sb="cd ~/Projects/SS/bin"
